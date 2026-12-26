@@ -61,6 +61,26 @@ def valid_name(value):
     return bool(isinstance(value, str) and NAME_RE.match(value) and value not in ('.', '..') and '..' not in value)
 
 
+
+def valid_port(value):
+    """Return value as a TCP/UDP port int, rejecting floats and decimal text."""
+    if isinstance(value, bool):
+        raise ValueError('Port must be a whole number between 1 and 65535')
+    if isinstance(value, float):
+        if not value.is_integer():
+            raise ValueError('Port must be a whole number between 1 and 65535')
+        value = int(value)
+    elif isinstance(value, str):
+        text = value.strip()
+        if not re.match(r'^[0-9]+$', text):
+            raise ValueError('Port must be a whole number between 1 and 65535')
+        value = int(text)
+    elif not isinstance(value, int):
+        raise ValueError('Port must be a whole number between 1 and 65535')
+    if value < 1 or value > 65535:
+        raise ValueError('Port must be a whole number between 1 and 65535')
+    return value
+
 def valid_bind_address(value):
     if not isinstance(value, str) or len(value) > 255 or any(ch in value for ch in '\x00\r\n '):
         raise ValueError('Bind address must be an IP address or empty for all interfaces')
@@ -243,13 +263,7 @@ class LuantiManager(object):
         if not isinstance(run_as_user, str) or len(run_as_user) > 64 or (run_as_user and not re.match(r'^[A-Za-z0-9_.-]{1,64}$', run_as_user)):
             raise ValueError('Invalid Luanti service account name')
         result['run_as_user'] = run_as_user
-        port = values.get('port', result['port'])
-        if isinstance(port, bool):
-            raise ValueError('Port must be a number between 1 and 65535')
-        try:
-            port = int(port)
-        except (TypeError, ValueError):
-            raise ValueError('Port must be a number between 1 and 65535')
+        port = valid_port(values.get('port', result['port']))
         if port < 1 or port > 65535:
             raise ValueError('Port must be a number between 1 and 65535')
         result['port'] = port
@@ -442,12 +456,7 @@ class LuantiManager(object):
             raise ValueError('Stop the Luanti server before changing its configuration')
         if not isinstance(content, str) or len(content.encode('utf-8')) > MAX_CONFIG_BYTES or '\x00' in content:
             raise ValueError('Luanti config must be UTF-8 text up to 2 MiB')
-        try:
-            port = int(port)
-        except (TypeError, ValueError):
-            raise ValueError('Port must be a number between 1 and 65535')
-        if port < 1 or port > 65535:
-            raise ValueError('Port must be a number between 1 and 65535')
+        port = valid_port(port)
         bind_address = valid_bind_address(bind_address)
         path = self.validate_path(self.preferences['config_path'], allow_missing=True)
         if os.path.exists(path):

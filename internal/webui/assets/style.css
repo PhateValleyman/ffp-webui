@@ -94,3 +94,37 @@
 @media(max-width:720px){.adb-screen-card:fullscreen{padding:7px;gap:5px}.adb-screen-card:fullscreen .card-heading h2{font-size:13px}.adb-screen-card:fullscreen .adb-screen-controls label{flex:1 1 100%;min-width:0}.adb-screen-card:fullscreen .adb-screen-controls .button{flex:1 1 auto}.adb-screen-card:fullscreen .adb-screen-stage{min-height:56px}.adb-screen-card:fullscreen .adb-screen-actions .button{min-height:32px;padding:5px 7px;font-size:10px}.adb-screen-card:fullscreen .adb-screen-text-form{align-items:stretch}.adb-screen-card:fullscreen .adb-screen-text-form label{min-width:100%}.adb-screen-card:fullscreen .adb-screen-text-form .button{align-self:flex-start}}
 
 @media(max-height:420px){.adb-screen-card:fullscreen{padding:4px;gap:3px}.adb-screen-card:fullscreen .card-heading{gap:4px}.adb-screen-card:fullscreen .card-heading h2{font-size:12px}.adb-screen-card:fullscreen .card-heading p{display:none}.adb-screen-card:fullscreen .adb-screen-controls{gap:3px}.adb-screen-card:fullscreen .adb-screen-controls label{flex:1 1 100%;min-width:0;flex-direction:row;align-items:center;gap:4px}.adb-screen-card:fullscreen .adb-screen-controls select{flex:1;min-width:0;min-height:26px;padding:3px 5px}.adb-screen-card:fullscreen .adb-screen-controls .button{flex:1 1 auto;min-height:26px;padding:3px 5px;font-size:9px}.adb-screen-card:fullscreen #adb-screen-note{max-height:1.5em;white-space:nowrap;overflow:hidden;padding:3px 6px;font-size:9px}.adb-screen-card:fullscreen .adb-screen-stage{flex:0 1 42px;height:42px;min-height:42px;padding:2px}.adb-screen-card:fullscreen .adb-screen-actions{gap:3px}.adb-screen-card:fullscreen .adb-screen-nav,.adb-screen-card:fullscreen .adb-screen-gestures{gap:2px}.adb-screen-card:fullscreen .adb-screen-actions .button{min-height:25px;padding:3px 5px;font-size:9px}.adb-screen-card:fullscreen .adb-screen-text-form{flex-direction:row;align-items:center;flex-wrap:nowrap;gap:4px}.adb-screen-card:fullscreen .adb-screen-text-form label{flex:1 1 auto;min-width:0;flex-direction:row;align-items:center;gap:4px;white-space:nowrap}.adb-screen-card:fullscreen .adb-screen-text-form input{flex:1;min-width:60px;min-height:25px;padding:3px 5px}.adb-screen-card:fullscreen .adb-screen-text-form .button{align-self:auto}}
+
+/* FFP WebUI 2.0 Umbrella theme: charcoal surfaces, red/white accents.
+   No web fonts and no external requests; system fonts only, so the UI
+   works on an isolated LAN. The dark theme is the default. */
+:root{--umbrella-red:#c8102e;--umbrella-red-bright:#e8324a}
+.brand-mark{background:#111;border:1px solid #333;overflow:hidden;padding:0}
+.brand-mark svg{display:block;width:100%;height:100%}
+[data-theme="dark"]{--green:#e8324a;--green-dark:#c8102e;--ink:#ececec;--muted:#a8a8a8;--line:#2e2e2e;--card:#171717;--amber:#f0bd69;--red:#ff6b6b;--shadow:0 8px 25px rgba(0,0,0,.45);background:#0a0a0a}
+[data-theme="dark"] body{background:#0a0a0a}
+[data-theme="dark"] .topbar,[data-theme="dark"] .card,[data-theme="dark"] .stat-card{background:#171717;border-color:#2e2e2e}
+[data-theme="dark"] .topbar{border-bottom:2px solid var(--umbrella-red)}
+[data-theme="dark"] .nav-item{color:#bdbdbd}
+[data-theme="dark"] .nav-item:hover{background:#222;color:#fff}
+[data-theme="dark"] .nav-item.active{background:#2a0d13;color:#fff;box-shadow:inset 3px 0 0 var(--umbrella-red)}
+[data-theme="dark"] .nav-icon{color:var(--umbrella-red-bright)}
+[data-theme="dark"] .button{background:#222;border-color:#3a3a3a;color:#ececec}
+[data-theme="dark"] .button:hover{background:#2c2c2c;border-color:#4d4d4d}
+[data-theme="dark"] .button-primary{background:var(--umbrella-red);border-color:var(--umbrella-red);color:#fff}
+[data-theme="dark"] .button-primary:hover{background:var(--umbrella-red-bright);border-color:var(--umbrella-red-bright)}
+[data-theme="dark"] .button-quiet{background:transparent;border-color:transparent;color:#bdbdbd}
+[data-theme="dark"] input,[data-theme="dark"] select,[data-theme="dark"] textarea{background:#101010;border-color:#3a3a3a;color:#ececec}
+[data-theme="dark"] .badge-green{background:#2a0d13;color:#ffb3bc}
+[data-theme="dark"] .badge-neutral{background:#262626;color:#cfcfcf}
+[data-theme="dark"] .notice-info{background:#1d1d1d;border-color:#3d3d3d;color:#e6e6e6}
+[data-theme="dark"] code{background:#262626;color:#f0f0f0}
+[data-theme="dark"] .terminal-output{background:#050505;color:#e8e8e8;border-color:#2e2e2e}
+[data-theme="dark"] .file-entry.is-selected{background:#2a0d13}
+[data-theme="dark"] .eyebrow{color:#ff8f9d}
+[data-theme="dark"] :focus-visible{outline:2px solid var(--umbrella-red-bright);outline-offset:2px}
+/* Light theme keeps working, with the same red accent. */
+:root:not([data-theme="dark"]){--green:#c8102e;--green-dark:#9c0c24}
+:root:not([data-theme="dark"]) .button-primary{background:var(--umbrella-red);border-color:var(--umbrella-red);color:#fff}
+:root:not([data-theme="dark"]) .nav-item.active{background:#fbe9ec;color:#7d0a1e}
+@media (max-width:760px){.brand span{display:none}.topbar{padding:0 14px}}

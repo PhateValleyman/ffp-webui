@@ -13,7 +13,22 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 BIN_DIR = ROOT / 'ffp' / 'ffp' / 'bin'
 sys.path.insert(0, str(BIN_DIR))
-from ffp_webui_luanti import LuantiManager  # noqa: E402
+from ffp_webui_luanti import LuantiManager, valid_port  # noqa: E402
+
+
+class ValidPortTests(unittest.TestCase):
+    def test_accepts_whole_ports(self):
+        self.assertEqual(valid_port(30000), 30000)
+        self.assertEqual(valid_port('30000'), 30000)
+        self.assertEqual(valid_port(30000.0), 30000)
+        self.assertEqual(valid_port(1), 1)
+        self.assertEqual(valid_port(65535), 65535)
+
+    def test_rejects_decimal_and_out_of_range_ports(self):
+        for value in (30000.5, '30000.5', 'abc', '', 0, 65536, -1, True, None, [30000]):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    valid_port(value)
 
 
 class LuantiManagerTests(unittest.TestCase):

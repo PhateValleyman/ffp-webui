@@ -1,8 +1,18 @@
-# FFP WebUI 0.12.3 — Zyxel NSA320
+# FFP WebUI 2.0.0 — Zyxel NSA320
 
 České administrační rozhraní pro Zyxel NSA320 s FFP 0.7.0. Cílové zařízení má potvrzený Linux 2.6.31.8, ARMv5TE/armv5tel a 512 MiB RAM. Ověřený Python je 3.13.16 ve statické variantě `/ffp/opt/python-3.13-static/bin/python3.13`; právě tento runtime používá WebUI. Vydání 0.10.0 bylo instalováno, spuštěno a následně vráceno ze zálohy na cílovém NASu; nové Zypkg mutace z 0.11.0 na NASu spuštěny nebyly. Ve v0.12.0 byla na cílovém NASu read-only ověřena kompatibilita ADB snímání obrazovky; WebUI nebylo aktualizováno a dotykový ani textový vstup nebyl odeslán. Opravné v0.12.2 nastavuje výchozí Luanti `user_path` na `/ffp/home/root/.minetest`, bezpečně migruje předchozí automatickou cestu `.minetest/data` jen při standardním rozložení a zrychluje výpis modů; vlastní cesty zůstávají zachované. V0.12.3 rozšiřuje ADB mirror o fullscreen, ovládací gesta, hardwarové klávesy a best-effort ovládání klávesnice Androidu.
 
 **Bezpečnostní upozornění:** WebUI nemá přihlášení a poskytuje správu s oprávněními root. Provozujte jej pouze v důvěryhodné soukromé síti; nevystavujte jej přímo do internetu.
+
+## Novinky v 2.0.0
+
+- Nový tmavý Umbrella vzhled (černá/charcoal, červeno-bílý akcent, originální geometrická značka) je výchozí motiv; světlý motiv zůstává přepínatelný a uložená volba se respektuje. Žádné webové fonty ani externí requesty — rozhraní funguje i v izolované LAN.
+- Backend zůstává stávající (Python runtime, stejné API a bezpečnostní pravidla); v2.0.0 je major vydání vzhledu a oprav, ne přepis backendu.
+- Záložky terminálových relací mají `aria-controls`, roving tabindex a ovládání šipkami/Home/End.
+- Luanti UDP port se validuje jako celé číslo 1–65535 na frontendu i backendu; desetinné hodnoty se už tiše nezkracují.
+- ADB zrcadlení si pamatuje předpokládaný stav obrazovky podle odeslané klávesy Uzamknout/probudit: při předpokládané vypnuté obrazovce zůstává aktivní jen tato klávesa. ADB skutečný stav spolehlivě nehlásí, jde o ochranu v UI, ne o ověřený stav zařízení.
+- Patička ukazuje verzi a `by PhateValleyman`.
+- Verze 2.0.0 nebyla instalována ani ověřena na fyzickém NSA320.
 
 ## Novinky v 0.12.3
 
@@ -127,14 +137,14 @@ sh -n build.sh ffp/ffp/start/ffp-webui.sh
 ./build.sh
 ```
 
-Build vytvoří `dist/ffp-webui-0.12.3-python3.13-static-UNVERIFIED.txz` pro `funpkg`, zdrojový archiv `dist/ffp-webui-0.12.3-source.tgz`, SHA-256 manifest `dist/ffp-webui-0.12.3-SHA256SUMS` a rozbalenou ukázku `dist/stage-0.12.3/`. Přípona `.tgz` je jen pro zdroje; FFP instalátor je `.txz`.
+Build vytvoří `dist/ffp-webui-2.0.0-python3.13-static-UNVERIFIED.txz` pro `funpkg`, zdrojový archiv `dist/ffp-webui-2.0.0-source.tgz`, SHA-256 manifest `dist/ffp-webui-2.0.0-SHA256SUMS` a rozbalenou ukázku `dist/stage-2.0.0/`. Přípona `.tgz` je jen pro zdroje; FFP instalátor je `.txz`.
 
-Ruční instalace je určena pro offline NAS nebo jako záložní postup. Na počítači s internetem stáhněte z [vydání 0.12.3](https://github.com/PhateValleyman/ffp-webui/releases/tag/v0.12.3) README, instalátor `ffp-webui-0.12.3-python3.13-static-UNVERIFIED.txz`, zdrojový archiv `ffp-webui-0.12.3-source.tgz` a manifest `ffp-webui-0.12.3-SHA256SUMS`; přeneste je ručně do stejné složky na NAS. Pak ověřte kontrolní součty a nainstalujte:
+Ruční instalace je určena pro offline NAS nebo jako záložní postup. Na počítači s internetem stáhněte z [vydání 2.0.0](https://github.com/PhateValleyman/ffp-webui/releases/tag/v2.0.0) README, instalátor `ffp-webui-2.0.0-python3.13-static-UNVERIFIED.txz`, zdrojový archiv `ffp-webui-2.0.0-source.tgz` a manifest `ffp-webui-2.0.0-SHA256SUMS`; přeneste je ručně do stejné složky na NAS. Pak ověřte kontrolní součty a nainstalujte:
 
 ```sh
 cd /cesta/k/prenesenym-souborum
-sha256sum -c ffp-webui-0.12.3-SHA256SUMS
-funpkg -i ./ffp-webui-0.12.3-python3.13-static-UNVERIFIED.txz
+sha256sum -c ffp-webui-2.0.0-SHA256SUMS
+funpkg -i ./ffp-webui-2.0.0-python3.13-static-UNVERIFIED.txz
 /ffp/start/ffp-webui.sh restart
 ```
 
@@ -145,7 +155,7 @@ Na cílovém NASu bylo ověřeno, že `funpkg -u <nový-archiv>` vrací „Not i
 Demo běží ze stage a používá pouze fiktivní data:
 
 ```sh
-python3 dist/stage-0.12.3/ffp/bin/ffp-webui --config dist/stage-0.12.3/ffp/etc/ffp-webui/config.json --demo
+python3 dist/stage-2.0.0/ffp/bin/ffp-webui --config dist/stage-2.0.0/ffp/etc/ffp-webui/config.json --demo
 ```
 
 ## Stav ověření

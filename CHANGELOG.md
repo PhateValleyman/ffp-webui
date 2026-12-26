@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.0 — 2026-12-26
+
+- Nový tmavý Umbrella vzhled jako výchozí motiv (charcoal, červeno-bílý akcent, originální geometrická značka v SVG), světlý motiv zachován. Žádné externí fonty ani requesty.
+- Záložky terminálu: `aria-controls`, roving tabindex, šipky/Home/End.
+- Luanti port validován jako celé číslo 1–65535 na frontendu i backendu (desetinné hodnoty se odmítají místo tichého zkrácení).
+- ADB zrcadlení: při předpokládané vypnuté obrazovce (po klávese Uzamknout/probudit) zůstává aktivní jen tato klávesa; ostatní ovládání, gesta, klávesnice i text se deaktivují.
+- Patička: verze + `by PhateValleyman`.
+- Backend API a bezpečnostní pravidla beze změny. Na fyzickém NSA320 neověřeno.
+
 ## 0.12.3 — 2026-10-26
 
 - ADB obrazovka nyní podporuje fullscreen na celé kartě, včetně dostupného ovládání při zobrazení přes celou obrazovku.

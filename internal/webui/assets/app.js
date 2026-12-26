@@ -10,7 +10,7 @@ let editingUser = null;
 let passwordUser = '';
 let luantiSnapshot = null;
 let toastTimer;
-const FRONTEND_VERSION = '0.12.3';
+const FRONTEND_VERSION = '2.0.0';
 let backendVersion = '';
 
 const themeToggle = $('#theme-toggle');
@@ -23,10 +23,10 @@ function setTheme(theme, persist = true) {
     try { localStorage.setItem('ffp-webui-theme', selected); } catch (_) {}
   }
 }
-let initialTheme = 'light';
+// v2.0: the dark Umbrella theme is the default; a stored choice still wins.
+let initialTheme = 'dark';
 try {
-  initialTheme = localStorage.getItem('ffp-webui-theme') ||
-    (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  initialTheme = localStorage.getItem('ffp-webui-theme') || 'dark';
 } catch (_) {}
 setTheme(initialTheme, false);
 themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
@@ -569,9 +569,13 @@ $('#luanti-settings-form').addEventListener('submit', async event => {
     user_path: $('#luanti-user-path').value.trim(), run_as_user: $('#luanti-run-as').value,
     selected_world: $('#luanti-world-select').value
   };
+  const port = Number($('#luanti-port').value);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    return toast('UDP port musí být celé číslo 1–65535.', true);
+  }
   try {
     await post('/api/luanti/config', { paths, content: $('#luanti-config-content').value,
-      port: Number($('#luanti-port').value), bind_address: $('#luanti-bind').value.trim() });
+      port, bind_address: $('#luanti-bind').value.trim() });
     toast('Nastavení Luanti uloženo; server před startem ověří cestu a oprávnění.'); await loadLuanti();
   } catch (error) { toast(error.message, true); }
 });
@@ -2695,7 +2699,11 @@ function renderTerminalTabs() {
   for (const session of terminalSessions.values()) {
     const item = node('div', undefined, 'terminal-tab-item' + (session.id === terminalId ? ' is-active' : ''));
     const tab = node('button', terminalSessionTitle(session) + (session.running ? '' : ' · ukončeno'), 'terminal-tab');
-    tab.type = 'button'; tab.setAttribute('role', 'tab'); tab.setAttribute('aria-selected', session.id === terminalId ? 'true' : 'false');
+    tab.type = 'button'; tab.setAttribute('role', 'tab');
+    tab.id = 'terminal-tab-' + session.id;
+    tab.setAttribute('aria-controls', 'terminal-panel');
+    tab.setAttribute('aria-selected', session.id === terminalId ? 'true' : 'false');
+    tab.tabIndex = session.id === terminalId ? 0 : -1;
     tab.addEventListener('click', () => selectTerminal(session.id));
     const close = node('button', '×', 'terminal-tab-close'); close.type = 'button'; close.setAttribute('aria-label', 'Zavřít ' + terminalSessionTitle(session));
     close.addEventListener('click', event => { event.stopPropagation(); closeTerminal(session.id); });
@@ -2703,6 +2711,21 @@ function renderTerminalTabs() {
   }
   terminalControls(!!terminalSessions.get(terminalId)?.running);
 }
+// Arrow keys move between terminal session tabs (roving tabindex).
+$('#terminal-tabs').addEventListener('keydown', event => {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+  const tabs = $$('#terminal-tabs [role="tab"]');
+  if (!tabs.length) return;
+  const current = tabs.indexOf(document.activeElement);
+  let next = current;
+  if (event.key === 'ArrowRight') next = (current + 1) % tabs.length;
+  else if (event.key === 'ArrowLeft') next = (current - 1 + tabs.length) % tabs.length;
+  else if (event.key === 'Home') next = 0;
+  else if (event.key === 'End') next = tabs.length - 1;
+  event.preventDefault();
+  tabs[next].focus();
+  tabs[next].click();
+});
 function saveActiveTerminal() {
   const session = terminalSessions.get(terminalId);
   if (!session) return;
@@ -3080,6 +3103,8 @@ let adbScreenPointer = null;
 let adbScreenLastTap = null;
 // Tracks the last requested action, not actual IME visibility (ADB cannot report it reliably).
 let adbScreenKeyboardRequestedVisible = false;
+// Assumed screen state from the last lock key sent here; ADB cannot report it reliably.
+let adbScreenAssumedOff = false;
 const ADB_SCREEN_POLL_MS = 1000;
 function updateAdbScreenControls() {
   const selected = $('#adb-screen-device').value;
@@ -3087,13 +3112,15 @@ function updateAdbScreenControls() {
   $('#adb-screen-start').disabled = !adbScreenAvailable || adbScreenActive || !selected;
   $('#adb-screen-stop').disabled = !adbScreenActive;
   $('#adb-screen-fullscreen').disabled = !adbScreenActive;
-  $$('[data-adb-screen-key], [data-adb-screen-swipe]').forEach(button => { button.disabled = !adbScreenActive; });
+  $$('[data-adb-screen-key], [data-adb-screen-swipe]').forEach(button => {
+    button.disabled = !adbScreenActive || (adbScreenAssumedOff && button.dataset.adbScreenKey !== 'lock');
+  });
   const keyboardButton = $('#adb-screen-keyboard');
-  keyboardButton.disabled = !adbScreenActive || !adbScreenLastTap;
+  keyboardButton.disabled = !adbScreenActive || adbScreenAssumedOff || !adbScreenLastTap;
   keyboardButton.textContent = adbScreenKeyboardRequestedVisible ? 'Zkusit skrýt (Zpět)' : 'Zkusit zobrazit klávesnici';
   keyboardButton.setAttribute('aria-pressed', String(adbScreenKeyboardRequestedVisible));
-  $('#adb-screen-text').disabled = !adbScreenActive;
-  $('#adb-screen-text-form button').disabled = !adbScreenActive;
+  $('#adb-screen-text').disabled = !adbScreenActive || adbScreenAssumedOff;
+  $('#adb-screen-text-form button').disabled = !adbScreenActive || adbScreenAssumedOff;
 }
 function refreshAdbScreenDevices(enabled) {
   const select = $('#adb-screen-device');
@@ -3120,6 +3147,7 @@ function stopAdbScreen(clearFrame = false) {
   adbScreenPointer = null;
   adbScreenLastTap = null;
   adbScreenKeyboardRequestedVisible = false;
+  adbScreenAssumedOff = false;
   updateAdbScreenControls();
   if (wasActive) {
     $('#adb-screen-note').className = 'notice notice-info';
@@ -3280,7 +3308,13 @@ $('#adb-screen-device').addEventListener('change', () => {
   adbScreenSerial = $('#adb-screen-device').value;
   updateAdbScreenControls();
 });
-$$('[data-adb-screen-key]').forEach(button => button.addEventListener('click', () => sendAdbScreenInput({ action: 'key', key: button.dataset.adbScreenKey })));
+$$('[data-adb-screen-key]').forEach(button => button.addEventListener('click', async () => {
+  const key = button.dataset.adbScreenKey;
+  if (await sendAdbScreenInput({ action: 'key', key }) && key === 'lock') {
+    adbScreenAssumedOff = !adbScreenAssumedOff;
+    updateAdbScreenControls();
+  }
+}));
 $$('[data-adb-screen-swipe]').forEach(button => button.addEventListener('click', () => sendAdbScreenSwipe(button.dataset.adbScreenSwipe)));
 $('#adb-screen-text-form').addEventListener('submit', async event => {
   event.preventDefault();

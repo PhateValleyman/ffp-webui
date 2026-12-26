@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="dark light">
   <title>FFP WebUI</title>
   <link rel="icon" type="image/png" href="/assets/icon.png">
   <link rel="stylesheet" href="/assets/style.css">
@@ -11,10 +11,10 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand-mark"><img src="/assets/icon.png" alt=""></div>
+    <div class="brand-mark"><svg viewBox="0 0 48 48" role="img" aria-label="Umbrella" focusable="false"><path d="M24 24 L24.0 3.0 A21 21 0 0 1 38.8 9.2 Z" fill="#c8102e"/><path d="M24 24 L38.8 9.2 A21 21 0 0 1 45.0 24.0 Z" fill="#f2f2f2"/><path d="M24 24 L45.0 24.0 A21 21 0 0 1 38.8 38.8 Z" fill="#c8102e"/><path d="M24 24 L38.8 38.8 A21 21 0 0 1 24.0 45.0 Z" fill="#f2f2f2"/><path d="M24 24 L24.0 45.0 A21 21 0 0 1 9.2 38.8 Z" fill="#c8102e"/><path d="M24 24 L9.2 38.8 A21 21 0 0 1 3.0 24.0 Z" fill="#f2f2f2"/><path d="M24 24 L3.0 24.0 A21 21 0 0 1 9.2 9.2 Z" fill="#c8102e"/><path d="M24 24 L9.2 9.2 A21 21 0 0 1 24.0 3.0 Z" fill="#f2f2f2"/><circle cx="24" cy="24" r="3.2" fill="#111"/></svg></div>
     <div class="brand"><strong>FFP WebUI</strong><span>Zyxel NSA320 · FFP 0.7</span></div>
     <div class="header-status"><span class="dot"></span><span id="connection-status">Připojuji…</span></div>
-    <button id="theme-toggle" class="button button-quiet" type="button" aria-pressed="false">Motiv: světlý</button>
+    <button id="theme-toggle" class="button button-quiet" type="button" aria-pressed="true">Motiv: tmavý</button>
     <button id="refresh" class="button button-quiet" type="button">Obnovit</button>
   </header>
 
@@ -33,7 +33,7 @@
       <button class="nav-item" data-view="terminal"><span class="nav-icon">&gt;_</span>Terminál</button>
       <button class="nav-item" data-view="adb"><span class="nav-icon">▣</span>ADB zařízení</button>
       <button class="nav-item nav-power" data-view="power"><span class="nav-icon">⏻</span>Restart / vypnutí</button>
-      <div class="sidebar-foot"><span>WebUI 0.12.3 · Python</span><span id="server-address">Adresa se načítá</span></div>
+      <div class="sidebar-foot"><span>WebUI 2.0.0 · Python · by PhateValleyman</span><span id="server-address">Adresa se načítá</span></div>
     </nav>
 
     <main id="main-content" tabindex="-1">
@@ -74,7 +74,7 @@
             <label>Cesta k uživatelským datům<input id="luanti-user-path" required placeholder="/ffp/home/root/.minetest/data"></label>
             <label>Uživatel operačního systému<select id="luanti-run-as" required><option value="">Vyberte existující účet</option></select></label>
             <label>Aktivní svět<select id="luanti-world-select"><option value="">Vyberte svět</option></select></label>
-            <label>UDP port<input id="luanti-port" type="number" min="1" max="65535" required></label>
+            <label>UDP port<input id="luanti-port" type="number" min="1" max="65535" step="1" required></label>
             <label>Bind adresa<input id="luanti-bind" placeholder="Prázdné = všechny adresy"></label>
             <label class="luanti-config-label">Serverová konfigurace<textarea id="luanti-config-content" spellcheck="false" rows="12"></textarea></label>
             <div class="luanti-form-actions"><button id="luanti-paths-save" class="button" type="button">Uložit pouze cesty</button><button class="button button-primary" type="submit">Uložit kompletní nastavení</button><button id="luanti-prepare-owner" class="button button-warning" type="button">Připravit vlastníka světa</button></div>
@@ -234,7 +234,7 @@
         <div class="page-heading"><div><p class="eyebrow">INTERAKTIVNÍ SHELL</p><h1 id="terminal-title">Terminál</h1><p class="subtitle">Přepínatelné PTY relace NAS shellu, SSH/SFTP a připojených ADB zařízení.</p></div><div class="actions terminal-start-controls"><select id="terminal-kind" aria-label="Typ terminálu"><option value="local">Shell NAS</option><option value="ssh">SSH / SFTP</option><option value="adb">ADB shell</option></select><select id="terminal-device" aria-label="ADB zařízení" hidden><option value="">Vyberte ADB zařízení</option></select><select id="terminal-ssh-remote" aria-label="SFTP remote pro SSH terminál" hidden><option value="">Ruční SSH host</option></select><input id="terminal-ssh-target" class="terminal-ssh-target" placeholder="host nebo user@host" hidden><button id="terminal-start" class="button button-primary" type="button">Nová relace</button><button id="terminal-open-files" class="button button-quiet" type="button" disabled>Otevřít soubory zde</button><button id="terminal-save-bookmark" class="button button-quiet" type="button" disabled>Uložit složku do záložek</button><button id="terminal-close" class="button button-danger" type="button" disabled>Ukončit relaci</button></div></div>
         <div class="notice notice-info">Klávesové zkratky posílají řídicí znaky přímo do vybrané PTY. U SFTP terminálu se případné heslo zadává přímo do interaktivního SSH terminálu; přihlašovací údaje se nepřenášejí do příkazových argumentů.</div>
         <div id="terminal-tabs" class="terminal-tabs" role="tablist" aria-label="Terminálové relace"></div>
-        <article class="card terminal-card"><pre id="terminal-output" class="terminal-output" aria-live="polite">Terminál není spuštěn.</pre><div class="terminal-keys" aria-label="Dotykové klávesové zkratky"><button class="button" data-terminal-key="f1" type="button">F1</button><button class="button" data-terminal-key="f2" type="button">F2</button><button class="button" data-terminal-key="f3" type="button">F3</button><button class="button" data-terminal-key="up" type="button">↑</button><button class="button" data-terminal-key="f8" type="button">F8</button><button class="button" data-terminal-key="f9" type="button">F9</button><button class="button" data-terminal-key="f10" type="button">F10</button><button class="button" data-terminal-key="f4" type="button">F4</button><button class="button" data-terminal-key="home" type="button">Home</button><button class="button" data-terminal-key="left" type="button">←</button><button class="button" data-terminal-key="enter" type="button">Enter</button><button class="button" data-terminal-key="right" type="button">→</button><button class="button" data-terminal-key="end" type="button">End</button><button class="button terminal-modifier" data-terminal-modifier="ctrl" aria-pressed="false" type="button">Ctrl</button><button class="button" data-terminal-key="f5" type="button">F5</button><button class="button" data-terminal-key="f6" type="button">F6</button><button class="button" data-terminal-key="f7" type="button">F7</button><button class="button" data-terminal-key="down" type="button">↓</button><button class="button terminal-modifier" data-terminal-modifier="shift" aria-pressed="false" type="button">Shift</button><button class="button" data-terminal-key="esc" type="button">Esc</button><button class="button" data-terminal-key="tab" type="button">Tab</button></div><form id="terminal-form" class="terminal-input-row"><input id="terminal-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Příkaz nebo klávesová zkratka" disabled><button class="button button-primary" type="submit" disabled>Odeslat</button></form></article>
+        <article class="card terminal-card" id="terminal-panel" role="tabpanel" aria-label="Výstup terminálu"><pre id="terminal-output" class="terminal-output" aria-live="polite">Terminál není spuštěn.</pre><div class="terminal-keys" aria-label="Dotykové klávesové zkratky"><button class="button" data-terminal-key="f1" type="button">F1</button><button class="button" data-terminal-key="f2" type="button">F2</button><button class="button" data-terminal-key="f3" type="button">F3</button><button class="button" data-terminal-key="up" type="button">↑</button><button class="button" data-terminal-key="f8" type="button">F8</button><button class="button" data-terminal-key="f9" type="button">F9</button><button class="button" data-terminal-key="f10" type="button">F10</button><button class="button" data-terminal-key="f4" type="button">F4</button><button class="button" data-terminal-key="home" type="button">Home</button><button class="button" data-terminal-key="left" type="button">←</button><button class="button" data-terminal-key="enter" type="button">Enter</button><button class="button" data-terminal-key="right" type="button">→</button><button class="button" data-terminal-key="end" type="button">End</button><button class="button terminal-modifier" data-terminal-modifier="ctrl" aria-pressed="false" type="button">Ctrl</button><button class="button" data-terminal-key="f5" type="button">F5</button><button class="button" data-terminal-key="f6" type="button">F6</button><button class="button" data-terminal-key="f7" type="button">F7</button><button class="button" data-terminal-key="down" type="button">↓</button><button class="button terminal-modifier" data-terminal-modifier="shift" aria-pressed="false" type="button">Shift</button><button class="button" data-terminal-key="esc" type="button">Esc</button><button class="button" data-terminal-key="tab" type="button">Tab</button></div><form id="terminal-form" class="terminal-input-row"><input id="terminal-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Příkaz nebo klávesová zkratka" disabled><button class="button button-primary" type="submit" disabled>Odeslat</button></form></article>
       </section>
 
       <section class="view" id="view-adb">

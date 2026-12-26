@@ -133,11 +133,32 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn('id="action-confirm-accept"', dialog)
 
     def test_release_version_is_consistent_across_backend_frontend_and_build(self):
-        self.assertIn("WEBUI_VERSION = '0.12.3'", self.backend)
-        self.assertIn("FRONTEND_VERSION = '0.12.3'", self.js)
-        self.assertIn('WebUI 0.12.3 · Python', self.html)
+        self.assertIn("WEBUI_VERSION = '2.0.0'", self.backend)
+        self.assertIn("FRONTEND_VERSION = '2.0.0'", self.js)
+        self.assertIn('WebUI 2.0.0 · Python · by PhateValleyman', self.html)
         with open(os.path.join(ROOT, 'build.sh'), encoding='utf-8') as handle:
-            self.assertIn('VERSION=${VERSION:-0.12.3}', handle.read())
+            self.assertIn('VERSION=${VERSION:-2.0.0}', handle.read())
+
+    def test_v2_umbrella_theme_and_accessibility_fixes_exist(self):
+        css_path = os.path.join(ROOT, 'internal', 'webui', 'assets', 'style.css')
+        with open(css_path, encoding='utf-8') as handle:
+            css = handle.read()
+        self.assertIn('--umbrella-red:#c8102e', css)
+        self.assertNotIn('fonts.googleapis', css + self.html + self.js)
+        self.assertNotIn('@import', css)
+        # Dark Umbrella theme is the default, stored choice still wins.
+        self.assertIn("let initialTheme = 'dark';", self.js)
+        self.assertIn('by PhateValleyman', self.html)
+        # Terminal tabs are wired to their panel and support arrow keys.
+        self.assertIn('id="terminal-panel" role="tabpanel"', self.html)
+        self.assertIn("tab.setAttribute('aria-controls', 'terminal-panel')", self.js)
+        self.assertIn("'ArrowLeft', 'ArrowRight', 'Home', 'End'", self.js)
+        # ADB controls guard the assumed screen-off state.
+        self.assertIn('adbScreenAssumedOff', self.js)
+        self.assertIn("button.dataset.adbScreenKey !== 'lock'", self.js)
+        # Luanti port is validated as a whole number in the frontend too.
+        self.assertIn('Number.isInteger(port)', self.js)
+        self.assertIn('step="1"', self.html)
 
     def test_github_update_stages_only_ffp_webui_and_manual_install_is_in_browser(self):
         for endpoint in ('/api/self-update', '/api/self-update/check', '/api/self-update/install'):
