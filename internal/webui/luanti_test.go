@@ -1309,7 +1309,7 @@ func TestLuantiHandlers(t *testing.T) {
 		t.Fatalf("decimal port config: %d", code)
 	}
 	code, configResult := luantiPostJSON(t, app, "/api/luanti/config", map[string]any{
-		"paths":        map[string]any{"run_as_user": "root", "selected_world": "main"},
+		"paths":        map[string]any{"selected_world": "main"},
 		"content":      "server_name = Test\n",
 		"port":         30000,
 		"bind_address": "",

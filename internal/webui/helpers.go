@@ -353,37 +353,6 @@ func copyExclusive(src, dest string, limit int64) error {
 	return copyLimitedFile(dest, in, limit, 0600)
 }
 
-// humanMode mirrors Python human_mode().
-func humanMode(mode os.FileMode) string {
-	perm := mode.Perm()
-	var b strings.Builder
-	switch {
-	case mode.IsDir():
-		b.WriteByte('d')
-	case mode&os.ModeSymlink != 0:
-		b.WriteByte('l')
-	case mode&os.ModeDevice != 0 && mode&os.ModeCharDevice != 0:
-		b.WriteByte('c')
-	case mode&os.ModeDevice != 0:
-		b.WriteByte('b')
-	case mode&os.ModeNamedPipe != 0:
-		b.WriteByte('p')
-	case mode&os.ModeSocket != 0:
-		b.WriteByte('s')
-	default:
-		b.WriteByte('-')
-	}
-	const bits = "rwxrwxrwx"
-	for i := 0; i < 9; i++ {
-		if perm&(1<<uint(8-i)) != 0 {
-			b.WriteByte(bits[i])
-		} else {
-			b.WriteByte('-')
-		}
-	}
-	return b.String()
-}
-
 // parseIntStrict parses a decimal integer without float truncation,
 // mirroring the Luanti port validation shared by frontend and backend.
 func parseIntStrict(s string) (int64, error) {
