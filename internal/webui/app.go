@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -38,10 +39,10 @@ func DefaultConfig() Config {
 	return Config{
 		ListenAddr:             "192.168.1.20:8888",
 		AllowUnauthenticated:   true,
-		AllowedRoots:           []string{"/ffp"},
+		AllowedRoots:           []string{"/"},
 		PackageRoots:           []string{"/ffp/pkg", "/ffp/var/tmp/ffp-webui/packages"},
 		StateDir:               "/ffp/var/ffp-webui",
-		MaxUploadBytes:         32 << 20,
+		MaxUploadBytes:         512 << 20,
 		MaxPackageBytes:        256 << 20,
 		OperationTimeoutSecond: 300,
 	}
@@ -83,8 +84,8 @@ func (c Config) Validate() error {
 			return errors.New("WebUI bez přihlášení smí poslouchat jen na soukromé IP adrese; nepoužívejte veřejný bind")
 		}
 	}
-	if c.MaxUploadBytes <= 0 || c.MaxUploadBytes > 64<<20 {
-		return errors.New("max_upload_bytes musí být mezi 1 a 67108864")
+	if c.MaxUploadBytes <= 0 || c.MaxUploadBytes > 1<<30 {
+		return errors.New("max_upload_bytes musí být mezi 1 a 1073741824")
 	}
 	if c.MaxPackageBytes <= 0 || c.MaxPackageBytes > 512<<20 {
 		return errors.New("max_package_bytes musí být mezi 1 a 536870912")
@@ -96,11 +97,8 @@ func (c Config) Validate() error {
 		return errors.New("allowed_roots nesmí být prázdné")
 	}
 	for _, root := range c.AllowedRoots {
-		if !filepath.IsAbs(root) {
-			return fmt.Errorf("kořenová cesta není absolutní: %s", root)
-		}
-		if filepath.Clean(root) == "/" {
-			return errors.New("povolený kořenový adresář nesmí být /")
+		if !filepath.IsAbs(root) || filepath.Clean(root) != root {
+			return fmt.Errorf("kořenová cesta musí být normalizovaná absolutní cesta: %s", root)
 		}
 	}
 	if c.StateDir != "" && !filepath.IsAbs(c.StateDir) {
@@ -120,6 +118,8 @@ type App struct {
 	mux          *http.ServeMux
 	log          *log.Logger
 	requestSlots chan struct{}
+	mu           sync.Mutex
+	state        map[string]any
 }
 
 func New(cfg Config) (*App, error) {
@@ -162,32 +162,6 @@ func (a *App) limitConcurrent(next http.Handler) http.Handler {
 			writeError(w, http.StatusServiceUnavailable, "WebUI je zaneprázdněné; zkuste požadavek později.")
 		}
 	})
-}
-
-func (a *App) routes() {
-	a.mux.HandleFunc("GET /", a.serveIndex)
-	a.mux.HandleFunc("GET /assets/", a.serveAsset)
-	a.mux.HandleFunc("GET /api/health", a.handleHealth)
-	a.mux.HandleFunc("GET /api/system", a.handleSystem)
-	a.mux.HandleFunc("GET /api/services", a.handleServices)
-	a.mux.HandleFunc("POST /api/services/action", a.handleServiceAction)
-	a.mux.HandleFunc("GET /api/env", a.handleEnvGet)
-	a.mux.HandleFunc("POST /api/env", a.handleEnvPost)
-	a.mux.HandleFunc("GET /api/files", a.handleFilesList)
-	a.mux.HandleFunc("GET /api/files/download", a.handleFileDownload)
-	a.mux.HandleFunc("GET /api/files/read", a.handleFileRead)
-	a.mux.HandleFunc("POST /api/files/save", a.handleFileSave)
-	a.mux.HandleFunc("POST /api/files/upload", a.handleFileUpload)
-	a.mux.HandleFunc("POST /api/files/delete", a.handleFileDelete)
-	a.mux.HandleFunc("GET /api/packages", a.handlePackagesGet)
-	a.mux.HandleFunc("POST /api/packages/upload", a.handlePackageUpload)
-	a.mux.HandleFunc("POST /api/packages/fetch", a.handlePackageFetch)
-	a.mux.HandleFunc("POST /api/packages/action", a.handlePackageAction)
-	a.mux.HandleFunc("GET /api/jobs/", a.handleJobGet)
-	a.mux.HandleFunc("GET /api/ssh", a.handleSSHGet)
-	a.mux.HandleFunc("GET /api/cron", a.handleCronGet)
-	a.mux.HandleFunc("POST /api/cron", a.handleCronPost)
-	a.mux.HandleFunc("POST /api/power", a.handlePower)
 }
 
 func (a *App) securityHeaders(next http.Handler) http.Handler {
@@ -274,14 +248,14 @@ func (a *App) serveAsset(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) handleHealth(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "demo": a.cfg.DemoMode, "authentication": "disabled", "warning": "LAN users can administer this device"})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "demo": a.cfg.DemoMode, "authentication": "disabled", "version": WebUIVersion})
 }
 
 func (a *App) requireLive(w http.ResponseWriter) bool {
 	if !a.cfg.DemoMode {
 		return true
 	}
-	writeError(w, http.StatusLocked, "Demo režim je pouze pro náhled; změny jsou vypnuté.")
+	writeError(w, http.StatusLocked, "Demo mode is read-only; changes are disabled.")
 	return false
 }
 
