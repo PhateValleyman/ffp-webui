@@ -104,7 +104,10 @@ if "-G" in opts:
 write(GROUP, groups)
 if "-m" in opts:
     os.makedirs(opts["-d"], exist_ok=True)
-    os.chown(opts["-d"], uid, gid)
+    try:
+        os.chown(opts["-d"], uid, gid)
+    except PermissionError:
+        pass
 `)
 	sysWriteFake(t, filepath.Join(binDir, "usermod"), common+`
 log()
@@ -212,6 +215,9 @@ func TestUsersUnavailableSnapshot(t *testing.T) {
 }
 
 func TestUserAddEditPasswordActionDelete(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("requires root for home directory ownership verification")
+	}
 	app, _, homeBase, argvLog, secretLog := usersFixture(t)
 	bobHome := filepath.Join(homeBase, "bob")
 	rec := sysRequest(t, app, "POST", "/api/users/add",

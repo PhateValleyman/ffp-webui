@@ -329,7 +329,7 @@ func (a *App) securePath(raw string, allowMissing bool) (string, string, error) 
 }
 
 // fileModeString mirrors Python stat.filemode() including setuid/setgid/
-// sticky letters, which the shared humanMode helper does not render.
+// sticky letters.
 func fileModeString(mode os.FileMode) string {
 	var b strings.Builder
 	switch {

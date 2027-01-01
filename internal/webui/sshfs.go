@@ -591,7 +591,7 @@ func (a *App) handleSSHFSfiles(w http.ResponseWriter, r *http.Request) {
 			"regular":   st.Mode().IsRegular() && !symlink,
 			"symlink":   symlink, "size": st.Size(),
 			"modified": st.ModTime().UTC().Format("2006-01-02T15:04:05.999999Z"),
-			"mode":     humanMode(st.Mode()), "editable": false,
+			"mode":     fileModeString(st.Mode()), "editable": false,
 		})
 	}
 	sort.Slice(entries, func(i, j int) bool {

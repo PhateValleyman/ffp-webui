@@ -665,7 +665,7 @@ func (a *App) handleEnvProfiles(w http.ResponseWriter, r *http.Request) {
 					item["editable"] = isTextEditablePath(path)
 					item["status"] = "ready"
 					item["size"] = fi.Size()
-					item["mode"] = humanMode(fi.Mode())
+					item["mode"] = fileModeString(fi.Mode())
 				} else {
 					item["exists"] = true
 					item["status"] = "not a regular file"
