@@ -10,6 +10,7 @@ SCRIPT = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'ffp', 'ffp', 
 LOADER = importlib.machinery.SourceFileLoader('ffp_webui_tweaks_test_module', SCRIPT)
 SPEC = importlib.util.spec_from_loader(LOADER.name, LOADER)
 FFP = importlib.util.module_from_spec(SPEC)
+# Patch targets live in the owning backend module after the monolith split.
 LOADER.exec_module(FFP)
 
 
@@ -21,7 +22,7 @@ class TweaksMonitorTests(unittest.TestCase):
 
     def test_demo_does_not_inspect_host_processes_or_sockets(self):
         handler = self.make_handler(True)
-        with mock.patch.object(FFP, 'write_json', side_effect=lambda _h, status, body: (status, body)):
+        with mock.patch.object(FFP.ffp_webui_routes_tweaks, 'write_json', side_effect=lambda _h, status, body: (status, body)):
             status, body = handler.tweaks_get()
         self.assertEqual(status, 200)
         self.assertFalse(body['available'])
@@ -30,7 +31,7 @@ class TweaksMonitorTests(unittest.TestCase):
 
     def test_live_snapshot_is_read_only_and_omits_command_lines(self):
         handler = self.make_handler(False)
-        with mock.patch.object(FFP, 'write_json', side_effect=lambda _h, status, body: (status, body)):
+        with mock.patch.object(FFP.ffp_webui_routes_tweaks, 'write_json', side_effect=lambda _h, status, body: (status, body)):
             status, body = handler.tweaks_get()
         self.assertEqual(status, 200)
         self.assertTrue(body['available'])

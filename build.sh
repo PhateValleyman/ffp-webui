@@ -30,6 +30,18 @@ mkdir -p "$STAGE/ffp/bin" \
          "$STAGE/ffp/etc/ffp-webui" \
          "$STAGE/ffp/share/ffp-webui/assets"
 cp "$ROOT/ffp/ffp/bin/ffp-webui" "$STAGE/ffp/bin/ffp-webui"
+cp "$ROOT/ffp/ffp/bin/ffp_webui_common.py" "$STAGE/ffp/bin/ffp_webui_common.py"
+cp "$ROOT/ffp/ffp/bin/ffp_webui_terminal.py" "$STAGE/ffp/bin/ffp_webui_terminal.py"
+cp "$ROOT/ffp/ffp/bin/ffp_webui_backend.py" "$STAGE/ffp/bin/ffp_webui_backend.py"
+cp "$ROOT/ffp/ffp/bin/ffp_webui_handler.py" "$STAGE/ffp/bin/ffp_webui_handler.py"
+cp "$ROOT/ffp/ffp/bin/ffp_webui_routes_accounts.py" "$STAGE/ffp/bin/ffp_webui_routes_accounts.py"
+cp "$ROOT/ffp/ffp/bin/ffp_webui_routes_adb.py" "$STAGE/ffp/bin/ffp_webui_routes_adb.py"
+cp "$ROOT/ffp/ffp/bin/ffp_webui_routes_files.py" "$STAGE/ffp/bin/ffp_webui_routes_files.py"
+cp "$ROOT/ffp/ffp/bin/ffp_webui_routes_luanti.py" "$STAGE/ffp/bin/ffp_webui_routes_luanti.py"
+cp "$ROOT/ffp/ffp/bin/ffp_webui_routes_packages.py" "$STAGE/ffp/bin/ffp_webui_routes_packages.py"
+cp "$ROOT/ffp/ffp/bin/ffp_webui_routes_rclone.py" "$STAGE/ffp/bin/ffp_webui_routes_rclone.py"
+cp "$ROOT/ffp/ffp/bin/ffp_webui_routes_system.py" "$STAGE/ffp/bin/ffp_webui_routes_system.py"
+cp "$ROOT/ffp/ffp/bin/ffp_webui_routes_tweaks.py" "$STAGE/ffp/bin/ffp_webui_routes_tweaks.py"
 cp "$ROOT/ffp/ffp/bin/ffp_webui_rclone.py" "$STAGE/ffp/bin/ffp_webui_rclone.py"
 cp "$ROOT/ffp/ffp/bin/ffp_webui_luanti.py" "$STAGE/ffp/bin/ffp_webui_luanti.py"
 cp "$ROOT/ffp/ffp/bin/ffp_webui_update.py" "$STAGE/ffp/bin/ffp_webui_update.py"
@@ -41,7 +53,20 @@ cp "$ROOT/internal/webui/assets/index.html" "$ROOT/internal/webui/assets/style.c
 
 # Keep the server executable, startup hook executable, and config root-readable.
 chmod 0755 "$STAGE/ffp/bin/ffp-webui" "$STAGE/ffp/start/ffp-webui.sh"
-chmod 0644 "$STAGE/ffp/bin/ffp_webui_rclone.py" \
+chmod 0644 \
+           "$STAGE/ffp/bin/ffp_webui_common.py" \
+           "$STAGE/ffp/bin/ffp_webui_terminal.py" \
+           "$STAGE/ffp/bin/ffp_webui_backend.py" \
+           "$STAGE/ffp/bin/ffp_webui_handler.py" \
+           "$STAGE/ffp/bin/ffp_webui_routes_accounts.py" \
+           "$STAGE/ffp/bin/ffp_webui_routes_adb.py" \
+           "$STAGE/ffp/bin/ffp_webui_routes_files.py" \
+           "$STAGE/ffp/bin/ffp_webui_routes_luanti.py" \
+           "$STAGE/ffp/bin/ffp_webui_routes_packages.py" \
+           "$STAGE/ffp/bin/ffp_webui_routes_rclone.py" \
+           "$STAGE/ffp/bin/ffp_webui_routes_system.py" \
+           "$STAGE/ffp/bin/ffp_webui_routes_tweaks.py" \
+           "$STAGE/ffp/bin/ffp_webui_rclone.py" \
            "$STAGE/ffp/bin/ffp_webui_luanti.py" \
            "$STAGE/ffp/bin/ffp_webui_update.py" \
            "$STAGE/ffp/etc/ffp-webui/config.json" \

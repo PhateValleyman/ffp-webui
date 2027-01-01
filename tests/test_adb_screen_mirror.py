@@ -15,8 +15,22 @@ SCRIPT = os.path.join(ROOT, 'ffp', 'ffp', 'bin', 'ffp-webui')
 LOADER = importlib.machinery.SourceFileLoader('ffp_webui_adb_screen_test_module', SCRIPT)
 SPEC = importlib.util.spec_from_loader(LOADER.name, LOADER)
 FFP = importlib.util.module_from_spec(SPEC)
+# Patch targets live in the owning backend module after the monolith split.
 LOADER.exec_module(FFP)
 SERIAL = '192.168.1.12:5555'
+
+def backend_source(script):
+    """Entrypoint plus split backend modules, for source contract checks."""
+    bin_dir = os.path.dirname(script)
+    parts = []
+    with open(script, encoding='utf-8') as handle:
+        parts.append(handle.read())
+    for name in sorted(os.listdir(bin_dir)):
+        if name.startswith('ffp_webui_') and name.endswith('.py'):
+            with open(os.path.join(bin_dir, name), encoding='utf-8') as handle:
+                parts.append(handle.read())
+    return '\n'.join(parts)
+
 
 
 def png_chunk(kind, data):
@@ -74,7 +88,7 @@ class AdbScreenCaptureTests(unittest.TestCase):
     def test_capture_uses_bounded_exec_out_and_returns_png_without_disk_staging(self):
         handler = self.make_handler()
         image = small_png()
-        with mock.patch.object(FFP, 'run_capture_limited', return_value=image) as capture:
+        with mock.patch.object(FFP.ffp_webui_routes_adb, 'run_capture_limited', return_value=image) as capture:
             FFP.Handler.adb_screen_capture(handler)
         capture.assert_called_once_with(
             ['/ffp/bin/adb', '-s', SERIAL, 'exec-out', 'screencap', '-p'],
@@ -87,7 +101,7 @@ class AdbScreenCaptureTests(unittest.TestCase):
 
     def test_demo_mode_blocks_screenshot_capture(self):
         handler = self.make_handler(demo=True)
-        with mock.patch.object(FFP, 'run_capture_limited') as capture:
+        with mock.patch.object(FFP.ffp_webui_routes_adb, 'run_capture_limited') as capture:
             FFP.Handler.adb_screen_capture(handler)
         capture.assert_not_called()
         self.assertEqual(handler.status, 423)
@@ -96,7 +110,7 @@ class AdbScreenCaptureTests(unittest.TestCase):
         handler = self.make_handler()
         handler.server.app.adb_screen_lock.acquire()
         try:
-            with mock.patch.object(FFP, 'run_capture_limited') as capture:
+            with mock.patch.object(FFP.ffp_webui_routes_adb, 'run_capture_limited') as capture:
                 FFP.Handler.adb_screen_capture(handler)
             capture.assert_not_called()
             self.assertEqual(handler.status, 429)
@@ -106,7 +120,7 @@ class AdbScreenCaptureTests(unittest.TestCase):
     def test_invalid_png_is_rejected(self):
         handler = self.make_handler()
         invalid = b'not a png' + b'\x00' * 24
-        with mock.patch.object(FFP, 'run_capture_limited', return_value=invalid):
+        with mock.patch.object(FFP.ffp_webui_routes_adb, 'run_capture_limited', return_value=invalid):
             FFP.Handler.adb_screen_capture(handler)
         self.assertEqual(handler.status, 502)
         self.assertIn(b'invalid PNG', handler.body)
@@ -131,7 +145,7 @@ class AdbScreenInputTests(unittest.TestCase):
         for request, remote_command in cases:
             with self.subTest(action=request['action']):
                 handler = self.make_handler(request)
-                with mock.patch.object(FFP, 'run_fixed', return_value='') as run:
+                with mock.patch.object(FFP.ffp_webui_routes_adb, 'run_fixed', return_value='') as run:
                     FFP.Handler.adb_screen_input(handler)
                 run.assert_called_once_with(['/ffp/bin/adb', '-s', SERIAL, 'shell', remote_command], 8)
                 self.assertEqual(handler.status, 200)
@@ -141,11 +155,11 @@ class AdbScreenInputTests(unittest.TestCase):
         for key, keycode in FFP.ADB_SCREEN_KEYCODES.items():
             with self.subTest(key=key):
                 handler = self.make_handler({'serial': SERIAL, 'action': 'key', 'key': key})
-                with mock.patch.object(FFP, 'run_fixed') as run:
+                with mock.patch.object(FFP.ffp_webui_routes_adb, 'run_fixed') as run:
                     FFP.Handler.adb_screen_input(handler)
                 run.assert_called_once_with(['/ffp/bin/adb', '-s', SERIAL, 'shell', 'input keyevent ' + keycode], 8)
         handler = self.make_handler({'serial': SERIAL, 'action': 'key', 'key': 'KEYCODE_POWER'})
-        with mock.patch.object(FFP, 'run_fixed') as run:
+        with mock.patch.object(FFP.ffp_webui_routes_adb, 'run_fixed') as run:
             FFP.Handler.adb_screen_input(handler)
         run.assert_not_called()
         self.assertEqual(handler.status, 400)
@@ -160,14 +174,14 @@ class AdbScreenInputTests(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertEqual(FFP.ADB_SCREEN_KEYCODES[key], keycode)
                 handler = self.make_handler({'serial': SERIAL, 'action': 'key', 'key': key})
-                with mock.patch.object(FFP, 'run_fixed') as run:
+                with mock.patch.object(FFP.ffp_webui_routes_adb, 'run_fixed') as run:
                     FFP.Handler.adb_screen_input(handler)
                 run.assert_called_once_with(['/ffp/bin/adb', '-s', SERIAL, 'shell', 'input keyevent ' + keycode], 8)
                 self.assertEqual(handler.status, 200)
 
     def test_text_spaces_are_encoded_and_shell_metacharacters_quoted(self):
         handler = self.make_handler({'serial': SERIAL, 'action': 'text', 'text': 'hello world; echo nope'})
-        with mock.patch.object(FFP, 'run_fixed') as run:
+        with mock.patch.object(FFP.ffp_webui_routes_adb, 'run_fixed') as run:
             FFP.Handler.adb_screen_input(handler)
         run.assert_called_once_with(
             ['/ffp/bin/adb', '-s', SERIAL, 'shell', "input text 'hello%sworld;%secho%snope'"], 8)
@@ -184,14 +198,14 @@ class AdbScreenInputTests(unittest.TestCase):
         for request in requests:
             with self.subTest(request=request):
                 handler = self.make_handler(request)
-                with mock.patch.object(FFP, 'run_fixed') as run:
+                with mock.patch.object(FFP.ffp_webui_routes_adb, 'run_fixed') as run:
                     FFP.Handler.adb_screen_input(handler)
                 run.assert_not_called()
                 self.assertEqual(handler.status, 400)
 
     def test_demo_mode_blocks_all_device_input(self):
         handler = self.make_handler({'serial': SERIAL, 'action': 'key', 'key': 'home'}, demo=True)
-        with mock.patch.object(FFP, 'run_fixed') as run:
+        with mock.patch.object(FFP.ffp_webui_routes_adb, 'run_fixed') as run:
             FFP.Handler.adb_screen_input(handler)
         run.assert_not_called()
         self.assertEqual(handler.status, 423)
@@ -206,8 +220,7 @@ class AdbScreenFrontendContractTests(unittest.TestCase):
             cls.js = handle.read()
         with open(os.path.join(ROOT, 'internal', 'webui', 'assets', 'style.css'), encoding='utf-8') as handle:
             cls.css = handle.read()
-        with open(SCRIPT, encoding='utf-8') as handle:
-            cls.backend = handle.read()
+        cls.backend = backend_source(SCRIPT)
 
     def test_ui_exposes_stream_control_navigation_and_text(self):
         for item in ('adb-screen-card', 'adb-screen-device', 'adb-screen-start', 'adb-screen-stop', 'adb-screen-fullscreen', 'adb-screen-keyboard', 'adb-screen-image', 'adb-screen-text-form'):

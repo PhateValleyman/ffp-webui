@@ -14,6 +14,19 @@ SPEC = importlib.util.spec_from_loader(LOADER.name, LOADER)
 FFP = importlib.util.module_from_spec(SPEC)
 LOADER.exec_module(FFP)
 
+def backend_source(script):
+    """Entrypoint plus split backend modules, for source contract checks."""
+    bin_dir = os.path.dirname(script)
+    parts = []
+    with open(script, encoding='utf-8') as handle:
+        parts.append(handle.read())
+    for name in sorted(os.listdir(bin_dir)):
+        if name.startswith('ffp_webui_') and name.endswith('.py'):
+            with open(os.path.join(bin_dir, name), encoding='utf-8') as handle:
+                parts.append(handle.read())
+    return '\n'.join(parts)
+
+
 
 class RuntimeTests(unittest.TestCase):
     def test_ip_discovery_reads_interfaces_without_dns(self):
@@ -39,7 +52,7 @@ class RuntimeTests(unittest.TestCase):
         project = os.path.dirname(os.path.dirname(__file__))
         with open(SCRIPT, 'r', encoding='utf-8') as handle:
             self.assertEqual(handle.readline().strip(), '#!/ffp/opt/python-3.13-static/bin/python3.13')
-            backend = handle.read()
+        backend = backend_source(SCRIPT)
         self.assertIn("os.environ.setdefault('SSL_CERT_FILE', '/ffp/opt/python-3.13-static/ssl/cert.pem')", backend)
         self.assertIn("'/ffp/bin/bash', '/ffp/opt/python-3.13-static/bin/python3.13'", backend)
         self.assertIn('from ffp_webui_rclone import RcloneBridge, normalize_remote_path', backend)

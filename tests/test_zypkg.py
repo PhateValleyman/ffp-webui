@@ -10,6 +10,7 @@ SCRIPT = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'ffp', 'ffp', 
 LOADER = importlib.machinery.SourceFileLoader('ffp_webui_zypkg_test_module', SCRIPT)
 SPEC = importlib.util.spec_from_loader(LOADER.name, LOADER)
 FFP = importlib.util.module_from_spec(SPEC)
+# Patch targets live in the owning backend module after the monolith split.
 LOADER.exec_module(FFP)
 
 
@@ -22,9 +23,9 @@ class ZypkgTests(unittest.TestCase):
 
     def test_read_only_query_uses_fixed_zysh_command(self):
         handler = self.make_handler('/api/zypkg?view=all')
-        with mock.patch.object(FFP, 'command_path', return_value='/bin/zysh'), \
-             mock.patch.object(FFP, 'run_fixed', return_value='package list') as run, \
-             mock.patch.object(FFP, 'write_json', side_effect=lambda _h, status, body: (status, body)):
+        with mock.patch.object(FFP.ffp_webui_routes_packages, 'command_path', return_value='/bin/zysh'), \
+             mock.patch.object(FFP.ffp_webui_routes_packages, 'run_fixed', return_value='package list') as run, \
+             mock.patch.object(FFP.ffp_webui_routes_packages, 'write_json', side_effect=lambda _h, status, body: (status, body)):
             status, body = handler.zypkg_query()
         self.assertEqual(status, 200)
         self.assertTrue(body['available'])
@@ -33,9 +34,9 @@ class ZypkgTests(unittest.TestCase):
 
     def test_read_only_package_query_validates_name_before_interpolating(self):
         handler = self.make_handler('/api/zypkg?view=package&name=meta-repo')
-        with mock.patch.object(FFP, 'command_path', return_value='/bin/zysh'), \
-             mock.patch.object(FFP, 'run_fixed', return_value='package details') as run, \
-             mock.patch.object(FFP, 'write_json', side_effect=lambda _h, status, body: (status, body)):
+        with mock.patch.object(FFP.ffp_webui_routes_packages, 'command_path', return_value='/bin/zysh'), \
+             mock.patch.object(FFP.ffp_webui_routes_packages, 'run_fixed', return_value='package details') as run, \
+             mock.patch.object(FFP.ffp_webui_routes_packages, 'write_json', side_effect=lambda _h, status, body: (status, body)):
             status, body = handler.zypkg_query()
         self.assertEqual(status, 200)
         self.assertEqual(body['command'], 'zy-pkgs query "meta-repo"')
@@ -47,15 +48,15 @@ class ZypkgTests(unittest.TestCase):
             with self.subTest(path=path):
                 handler = self.make_handler(path)
                 handler._error = mock.Mock(return_value='rejected')
-                with mock.patch.object(FFP, 'run_fixed') as run:
+                with mock.patch.object(FFP.ffp_webui_routes_packages, 'run_fixed') as run:
                     self.assertEqual(handler.zypkg_query(), 'rejected')
                 handler._error.assert_called_once_with(400, mock.ANY)
                 run.assert_not_called()
 
     def test_demo_query_does_not_run_zysh(self):
         handler = self.make_handler('/api/zypkg?view=status', SimpleNamespace(demo=True))
-        with mock.patch.object(FFP, 'write_json', side_effect=lambda _h, status, body: (status, body)), \
-             mock.patch.object(FFP, 'run_fixed') as run:
+        with mock.patch.object(FFP.ffp_webui_routes_packages, 'write_json', side_effect=lambda _h, status, body: (status, body)), \
+             mock.patch.object(FFP.ffp_webui_routes_packages, 'run_fixed') as run:
             status, body = handler.zypkg_query()
         self.assertEqual(status, 200)
         self.assertTrue(body['demo'])
@@ -74,9 +75,9 @@ class ZypkgTests(unittest.TestCase):
             audit=audit,
         )
         handler = self.make_handler('/api/zypkg/action', app)
-        with mock.patch.object(FFP, 'command_path', return_value='/bin/zysh'), \
-             mock.patch.object(FFP, 'run_fixed', return_value='installed') as run, \
-             mock.patch.object(FFP, 'write_json', side_effect=lambda _h, status, body: (status, body)):
+        with mock.patch.object(FFP.ffp_webui_routes_packages, 'command_path', return_value='/bin/zysh'), \
+             mock.patch.object(FFP.ffp_webui_routes_packages, 'run_fixed', return_value='installed') as run, \
+             mock.patch.object(FFP.ffp_webui_routes_packages, 'write_json', side_effect=lambda _h, status, body: (status, body)):
             status, body = handler.zypkg_action()
             kind, operation = start_job.call_args.args
             output = operation()
@@ -97,9 +98,9 @@ class ZypkgTests(unittest.TestCase):
             audit=mock.Mock(),
         )
         handler = self.make_handler('/api/zypkg/action', app)
-        with mock.patch.object(FFP, 'command_path', return_value='/bin/zysh'), \
-             mock.patch.object(FFP, 'run_fixed', return_value='removed') as run, \
-             mock.patch.object(FFP, 'write_json', side_effect=lambda _h, status, body: (status, body)):
+        with mock.patch.object(FFP.ffp_webui_routes_packages, 'command_path', return_value='/bin/zysh'), \
+             mock.patch.object(FFP.ffp_webui_routes_packages, 'run_fixed', return_value='removed') as run, \
+             mock.patch.object(FFP.ffp_webui_routes_packages, 'write_json', side_effect=lambda _h, status, body: (status, body)):
             status, _body = handler.zypkg_action()
             _kind, operation = app.start_job.call_args.args
             operation()
@@ -123,9 +124,9 @@ class ZypkgTests(unittest.TestCase):
                     audit=mock.Mock(),
                 )
                 handler = self.make_handler('/api/zypkg/action', app)
-                with mock.patch.object(FFP, 'command_path', return_value='/bin/zysh'), \
-                     mock.patch.object(FFP, 'run_fixed', return_value='done') as run, \
-                     mock.patch.object(FFP, 'write_json', side_effect=lambda _h, status, body: (status, body)):
+                with mock.patch.object(FFP.ffp_webui_routes_packages, 'command_path', return_value='/bin/zysh'), \
+                     mock.patch.object(FFP.ffp_webui_routes_packages, 'run_fixed', return_value='done') as run, \
+                     mock.patch.object(FFP.ffp_webui_routes_packages, 'write_json', side_effect=lambda _h, status, body: (status, body)):
                     status, _body = handler.zypkg_action()
                     _kind, operation = app.start_job.call_args.args
                     operation()
@@ -156,9 +157,9 @@ class ZypkgTests(unittest.TestCase):
             audit=mock.Mock(),
         )
         handler = self.make_handler('/api/zypkg/update-list', app)
-        with mock.patch.object(FFP, 'command_path', return_value='/bin/zysh'), \
-             mock.patch.object(FFP, 'run_fixed', return_value='started') as run, \
-             mock.patch.object(FFP, 'write_json', side_effect=lambda _h, status, body: (status, body)):
+        with mock.patch.object(FFP.ffp_webui_routes_packages, 'command_path', return_value='/bin/zysh'), \
+             mock.patch.object(FFP.ffp_webui_routes_packages, 'run_fixed', return_value='started') as run, \
+             mock.patch.object(FFP.ffp_webui_routes_packages, 'write_json', side_effect=lambda _h, status, body: (status, body)):
             status, body = handler.zypkg_update_list()
             _kind, operation = app.start_job.call_args.args
             operation()

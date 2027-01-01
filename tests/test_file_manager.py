@@ -13,6 +13,7 @@ SCRIPT = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'ffp', 'ffp', 
 LOADER = importlib.machinery.SourceFileLoader('ffp_webui_files_test_module', SCRIPT)
 SPEC = importlib.util.spec_from_loader(LOADER.name, LOADER)
 FFP = importlib.util.module_from_spec(SPEC)
+# Patch targets live in the owning backend module after the monolith split.
 LOADER.exec_module(FFP)
 
 
@@ -53,7 +54,7 @@ class FileManagerTests(unittest.TestCase):
     def test_state_root_and_its_ancestors_are_protected(self):
         with tempfile.TemporaryDirectory() as directory:
             state = os.path.join(directory, 'var', 'ffp-webui')
-            with mock.patch.object(FFP, 'STATE_ROOT', state):
+            with mock.patch.object(FFP.ffp_webui_common, 'STATE_ROOT', state):
                 self.assertTrue(FFP.contains_state_path(os.path.join(directory, 'var')))
                 self.assertTrue(FFP.contains_state_path(state))
                 self.assertFalse(FFP.contains_state_path(os.path.join(directory, 'etc')))
@@ -107,7 +108,7 @@ class FileManagerTests(unittest.TestCase):
                 data = b'not allowed'
                 info.size = len(data)
                 archive.addfile(info, io.BytesIO(data))
-            with mock.patch.object(FFP, 'STATE_ROOT', state):
+            with mock.patch.object(FFP.ffp_webui_common, 'STATE_ROOT', state):
                 with self.assertRaisesRegex(ValueError, 'WebUI state'):
                     FFP.extract_archive_safe(archive_path, root)
             self.assertFalse(os.path.exists(os.path.join(state, 'evil.txt')))
@@ -120,7 +121,7 @@ class FileManagerTests(unittest.TestCase):
             with tarfile.open(archive_path, 'w:gz') as archive:
                 for _ in range(3):
                     archive.addfile(tarfile.TarInfo('.'))
-            with mock.patch.object(FFP, 'MAX_ARCHIVE_FILES', 2):
+            with mock.patch.object(FFP.ffp_webui_common, 'MAX_ARCHIVE_FILES', 2):
                 with self.assertRaisesRegex(ValueError, 'entry limit'):
                     FFP.extract_archive_safe(archive_path, destination)
 

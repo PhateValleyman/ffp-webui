@@ -18,8 +18,17 @@ class FrontendContractTests(unittest.TestCase):
             cls.html = handle.read()
         with open(JS_PATH, encoding='utf-8') as handle:
             cls.js = handle.read()
+        # Backend implementation is split across ffp_webui_*.py modules;
+        # the contract applies to the concatenated backend source.
+        bin_dir = os.path.dirname(BACKEND_PATH)
+        parts = []
         with open(BACKEND_PATH, encoding='utf-8') as handle:
-            cls.backend = handle.read()
+            parts.append(handle.read())
+        for name in sorted(os.listdir(bin_dir)):
+            if name.startswith('ffp_webui_') and name.endswith('.py'):
+                with open(os.path.join(bin_dir, name), encoding='utf-8') as handle:
+                    parts.append(handle.read())
+        cls.backend = '\n'.join(parts)
         with open(RCLONE_PATH, encoding='utf-8') as handle:
             cls.rclone = handle.read()
 

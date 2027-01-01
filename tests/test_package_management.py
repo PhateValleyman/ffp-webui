@@ -11,6 +11,7 @@ SCRIPT = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'ffp', 'ffp', 
 LOADER = importlib.machinery.SourceFileLoader('ffp_webui_package_management_test_module', SCRIPT)
 SPEC = importlib.util.spec_from_loader(LOADER.name, LOADER)
 FFP = importlib.util.module_from_spec(SPEC)
+# Patch targets live in the owning backend module after the monolith split.
 LOADER.exec_module(FFP)
 
 
@@ -23,8 +24,8 @@ class PackageManagementTests(unittest.TestCase):
             handler.path = '/api/packages/detail?name=alpha-1'
             handler.server = SimpleNamespace(app=SimpleNamespace(demo=False))
             with mock.patch.object(handler, 'package_inventory_names', return_value=('/ffp/bin/funpkg', ['alpha-1'])), \
-                 mock.patch.object(FFP, 'PACKAGE_DB_DIR', directory), \
-                 mock.patch.object(FFP, 'write_json', side_effect=lambda _h, status, body: (status, body)):
+                 mock.patch.object(FFP.ffp_webui_routes_packages, 'PACKAGE_DB_DIR', directory), \
+                 mock.patch.object(FFP.ffp_webui_routes_packages, 'write_json', side_effect=lambda _h, status, body: (status, body)):
                 status, body = handler.package_detail()
             self.assertEqual(status, 200)
             self.assertTrue(body['available'])
@@ -43,8 +44,8 @@ class PackageManagementTests(unittest.TestCase):
             audit=audit,
         ))
         with mock.patch.object(handler, 'package_inventory_names', return_value=('/ffp/bin/funpkg', ['alpha-1'])), \
-             mock.patch.object(FFP, 'write_json', side_effect=lambda _h, status, body: (status, body)), \
-             mock.patch.object(FFP, 'run_fixed', return_value='removed') as run:
+             mock.patch.object(FFP.ffp_webui_routes_packages, 'write_json', side_effect=lambda _h, status, body: (status, body)), \
+             mock.patch.object(FFP.ffp_webui_routes_packages, 'run_fixed', return_value='removed') as run:
             status, body = handler.package_uninstall()
             kind, operation = start_job.call_args.args
             result = operation()
@@ -85,10 +86,10 @@ class PackageManagementTests(unittest.TestCase):
         )
         handler = object.__new__(FFP.Handler)
         handler.server = SimpleNamespace(app=app)
-        with mock.patch.object(FFP, 'command_path', return_value='/ffp/bin/funpkg'), \
-             mock.patch.object(FFP, 'sha256_file', return_value=digest), \
-             mock.patch.object(FFP, 'run_fixed', side_effect=['installed', asset_name[:-4]]) as run, \
-             mock.patch.object(FFP, 'write_json', side_effect=lambda _h, status, body: (status, body)):
+        with mock.patch.object(FFP.ffp_webui_routes_packages, 'command_path', return_value='/ffp/bin/funpkg'), \
+             mock.patch.object(FFP.ffp_webui_routes_packages, 'sha256_file', return_value=digest), \
+             mock.patch.object(FFP.ffp_webui_routes_packages, 'run_fixed', side_effect=['installed', asset_name[:-4]]) as run, \
+             mock.patch.object(FFP.ffp_webui_routes_packages, 'write_json', side_effect=lambda _h, status, body: (status, body)):
             status, body = handler.self_update_install()
             kind, operation = start_job.call_args.args
             result = operation()
@@ -122,11 +123,11 @@ class PackageManagementTests(unittest.TestCase):
         )
         handler = object.__new__(FFP.Handler)
         handler.server = SimpleNamespace(app=app)
-        with mock.patch.object(FFP, 'command_path', return_value='/ffp/bin/funpkg'), \
-             mock.patch.object(FFP, 'sha256_file', return_value=digest), \
-             mock.patch.object(FFP, 'run_fixed', side_effect=[
+        with mock.patch.object(FFP.ffp_webui_routes_packages, 'command_path', return_value='/ffp/bin/funpkg'), \
+             mock.patch.object(FFP.ffp_webui_routes_packages, 'sha256_file', return_value=digest), \
+             mock.patch.object(FFP.ffp_webui_routes_packages, 'run_fixed', side_effect=[
                  'Not installed', 'ffp-webui-0.9.4-python3.13-static-UNVERIFIED']), \
-             mock.patch.object(FFP, 'write_json', side_effect=lambda _h, status, body: (status, body)):
+             mock.patch.object(FFP.ffp_webui_routes_packages, 'write_json', side_effect=lambda _h, status, body: (status, body)):
             status, body = handler.self_update_install()
             _kind, operation = start_job.call_args.args
             self.assertEqual((status, body), (202, {'id': 'job3'}))
@@ -167,7 +168,7 @@ class PackageManagementTests(unittest.TestCase):
         handler = object.__new__(FFP.Handler)
         handler.server = SimpleNamespace(app=app)
         handler._error = mock.Mock(return_value='rejected')
-        with mock.patch.object(FFP, 'sha256_file', return_value='b' * 64):
+        with mock.patch.object(FFP.ffp_webui_routes_packages, 'sha256_file', return_value='b' * 64):
             result = handler.self_update_install()
         self.assertEqual(result, 'rejected')
         handler._error.assert_called_once_with(422, 'Verified installer SHA-256 changed; funpkg was not run')

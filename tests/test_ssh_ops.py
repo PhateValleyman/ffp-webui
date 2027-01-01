@@ -10,6 +10,7 @@ SCRIPT = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'ffp', 'ffp', 
 LOADER = importlib.machinery.SourceFileLoader('ffp_webui_ssh_test_module', SCRIPT)
 SPEC = importlib.util.spec_from_loader(LOADER.name, LOADER)
 FFP = importlib.util.module_from_spec(SPEC)
+# Patch targets live in the owning backend module after the monolith split.
 LOADER.exec_module(FFP)
 
 
@@ -61,7 +62,7 @@ class SSHInputTests(unittest.TestCase):
                 observed['timeout'] = timeout
                 return ''
 
-            with mock.patch.object(FFP, 'run_fixed', side_effect=fake_run):
+            with mock.patch.object(FFP.ffp_webui_common, 'run_fixed', side_effect=fake_run):
                 FFP.validate_sshd_candidate(config, b'Port 2222\n', '/mock/sshd')
             self.assertEqual(observed['content'], b'Port 2222\n')
             self.assertEqual(observed['timeout'], 30)
@@ -70,7 +71,7 @@ class SSHInputTests(unittest.TestCase):
     def test_sshd_candidate_temp_is_removed_when_validator_rejects_config(self):
         with tempfile.TemporaryDirectory() as directory:
             config = os.path.join(directory, 'sshd_config')
-            with mock.patch.object(FFP, 'run_fixed', side_effect=RuntimeError('invalid directive')):
+            with mock.patch.object(FFP.ffp_webui_common, 'run_fixed', side_effect=RuntimeError('invalid directive')):
                 with self.assertRaisesRegex(RuntimeError, 'invalid directive'):
                     FFP.validate_sshd_candidate(config, b'BadOption yes\n', '/mock/sshd')
             self.assertEqual(os.listdir(directory), [])
@@ -79,8 +80,8 @@ class SSHInputTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             server = os.path.join(directory, 'sshd_config')
             client = os.path.join(directory, 'ssh_config')
-            with mock.patch.object(FFP, 'SSHD_CONFIG_PATH', server), \
-                 mock.patch.object(FFP, 'SSH_CONFIG_PATH', client):
+            with mock.patch.object(FFP.ffp_webui_common, 'SSHD_CONFIG_PATH', server), \
+                 mock.patch.object(FFP.ffp_webui_common, 'SSH_CONFIG_PATH', client):
                 self.assertTrue(FFP.is_text_editable_path(server))
                 self.assertTrue(FFP.is_text_editable_path(client))
                 self.assertTrue(FFP.is_managed_ssh_config(server))
@@ -123,7 +124,7 @@ class SSHInputTests(unittest.TestCase):
             with open(key, 'w') as handle:
                 handle.write('private key')
             os.chmod(key, 0o600)
-            with mock.patch.object(FFP, 'FILE_ROOT', root):
+            with mock.patch.object(FFP.ffp_webui_common, 'FILE_ROOT', root):
                 self.assertEqual(FFP.validate_sshfs_identity_path(key), key)
                 os.chmod(key, 0o644)
                 with self.assertRaisesRegex(ValueError, 'permissions'):
@@ -139,7 +140,7 @@ class SSHInputTests(unittest.TestCase):
             os.chmod(target, 0o600)
             link = os.path.join(ssh_dir, 'linked')
             os.symlink(target, link)
-            with mock.patch.object(FFP, 'FILE_ROOT', root):
+            with mock.patch.object(FFP.ffp_webui_common, 'FILE_ROOT', root):
                 with self.assertRaisesRegex(ValueError, 'Symlinked'):
                     FFP.validate_sshfs_identity_path(link)
                 with self.assertRaisesRegex(ValueError, 'below'):

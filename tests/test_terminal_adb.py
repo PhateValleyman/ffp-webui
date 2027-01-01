@@ -13,6 +13,7 @@ SCRIPT = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'ffp', 'ffp', 
 LOADER = importlib.machinery.SourceFileLoader('ffp_webui_terminal_adb_test_module', SCRIPT)
 SPEC = importlib.util.spec_from_loader(LOADER.name, LOADER)
 FFP = importlib.util.module_from_spec(SPEC)
+# Patch targets live in the owning backend module after the monolith split.
 LOADER.exec_module(FFP)
 
 
@@ -60,8 +61,8 @@ class AdbRebootTests(unittest.TestCase):
                 handler = object.__new__(FFP.Handler)
                 handler.server = SimpleNamespace(app=app)
                 handler.adb_require_device = mock.Mock(return_value='/ffp/bin/adb')
-                with mock.patch.object(FFP, 'write_json', side_effect=lambda _h, status, body: (status, body)), \
-                     mock.patch.object(FFP, 'run_fixed', return_value='sent') as run:
+                with mock.patch.object(FFP.ffp_webui_routes_adb, 'write_json', side_effect=lambda _h, status, body: (status, body)), \
+                     mock.patch.object(FFP.ffp_webui_routes_adb, 'run_fixed', return_value='sent') as run:
                     status, body = handler.adb_reboot_device()
                     _description, operation = start_job.call_args.args
                     output = operation()
@@ -99,8 +100,8 @@ class AdbCopyTests(unittest.TestCase):
             ))
             handler.adb_require_device = mock.Mock(return_value='/ffp/bin/adb')
             handler.adb_pull_file = mock.Mock(return_value=(local, 3))
-            with mock.patch.object(FFP, 'write_json', side_effect=lambda _h, status, body: (status, body)), \
-                 mock.patch.object(FFP, 'run_fixed', return_value='push ok') as run:
+            with mock.patch.object(FFP.ffp_webui_routes_adb, 'write_json', side_effect=lambda _h, status, body: (status, body)), \
+                 mock.patch.object(FFP.ffp_webui_routes_adb, 'run_fixed', return_value='push ok') as run:
                 status, body = handler.adb_file_copy()
                 kind, operation = start_job.call_args.args
                 output = operation()
