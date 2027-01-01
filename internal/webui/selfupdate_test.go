@@ -342,9 +342,9 @@ func TestSelfUpdateCheckJobAndInstall(t *testing.T) {
 	cfg := liveTestConfig(t)
 	app := newLiveTestApp(t, cfg)
 	updater := app.selfUpdater()
-	// Current version is WebUIVersion (2.0.0); offer 2.0.1.
+	// Current version is WebUIVersion (2.1.0); offer 2.1.1.
 	updater.fetch = func() (map[string]any, error) {
-		return selfUpdateReleaseFixture("2.0.1", content), nil
+		return selfUpdateReleaseFixture("2.1.1", content), nil
 	}
 	updater.download = func(asset map[string]any, destination string, maxBytes int64) (string, error) {
 		if err := os.MkdirAll(filepath.Dir(destination), 0700); err != nil {

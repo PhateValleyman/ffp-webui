@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.1.0 — 2027-01-01
 
 - Python backend rozdělen z monolitu do modulů (`ffp_webui_common`, `ffp_webui_terminal`, `ffp_webui_backend`, `ffp_webui_handler`, `ffp_webui_routes_*`); API beze změny, `build.sh` stageuje nové moduly a má zpět exec bit.
 - Opraveno živé `GET /api/env` (volání `env_values` na špatném objektu) a ADB nahrání archivu (neexistující funkce + staging v state adresáři), obojí s regresními testy.

@@ -1,10 +1,10 @@
-# FFP WebUI 2.0.0 — Zyxel NSA320
+# FFP WebUI 2.1.0 — Zyxel NSA320
 
 České administrační rozhraní pro Zyxel NSA320 s FFP 0.7.0. Cílové zařízení má potvrzený Linux 2.6.31.8, ARMv5TE/armv5tel a 512 MiB RAM. Ověřený Python je 3.13.16 ve statické variantě `/ffp/opt/python-3.13-static/bin/python3.13`; právě tento runtime používá WebUI. Vydání 0.10.0 bylo instalováno, spuštěno a následně vráceno ze zálohy na cílovém NASu; nové Zypkg mutace z 0.11.0 na NASu spuštěny nebyly. Ve v0.12.0 byla na cílovém NASu read-only ověřena kompatibilita ADB snímání obrazovky; WebUI nebylo aktualizováno a dotykový ani textový vstup nebyl odeslán. Opravné v0.12.2 nastavuje výchozí Luanti `user_path` na `/ffp/home/root/.minetest`, bezpečně migruje předchozí automatickou cestu `.minetest/data` jen při standardním rozložení a zrychluje výpis modů; vlastní cesty zůstávají zachované. V0.12.3 rozšiřuje ADB mirror o fullscreen, ovládací gesta, hardwarové klávesy a best-effort ovládání klávesnice Androidu.
 
 **Bezpečnostní upozornění:** WebUI nemá přihlášení a poskytuje správu s oprávněními root. Provozujte jej pouze v důvěryhodné soukromé síti; nevystavujte jej přímo do internetu.
 
-## Nevydáno (backend parita)
+## Novinky v 2.1.0
 
 - Python backend je rozdělený z jednoho 5 892řádkového souboru do modulů `ffp_webui_common`, `ffp_webui_terminal`, `ffp_webui_backend`, `ffp_webui_handler` a per-oblastních route mixinů `ffp_webui_routes_*`; entrypoint `ffp-webui` zůstává a API i bezpečnostní pravidla jsou beze změny. Opraveny dvě chyby nalezené při práci na paritě: živé `GET /api/env` volalo `env_values` na špatném objektu a ADB nahrání archivu volalo neexistující funkci a vždy selhalo.
 - Go backend (`cmd/ffp-webui`, `internal/webui`) je dotažený na plnou paritu s Python API: všech 111 cest / 116 metodových tras kontraktu (dříve 19 cest), stejné tvary odpovědí, statusy, demo chování a bezpečnostní pravidla; `/api/health` vrací verzi. Jen standardní knihovna Go, žádné externí závislosti; Luanti `auth.sqlite` čte a zapisuje vlastní SQLite implementace, která nebezpečné tvary databáze odmítne bez změny souboru (pak je potřeba Python backend). XZ archivy Go rozbaluje přes externí `xz -dc`, Luanti `.tar.xz` import Go odmítá a katalogový `ftp://` repozitář Go neumí. Dodávaný balíček dál obsahuje Python backend; Go binárka se zatím nebalí.
@@ -135,7 +135,7 @@ Stažený instalátor se **nikdy sám nenainstaluje**. V kartě **Balíčky → 
 ## Build a lokální testy
 
 ```sh
-python3 -m py_compile ffp/ffp/bin/ffp-webui ffp/ffp/bin/ffp_webui_rclone.py ffp/ffp/bin/ffp_webui_luanti.py ffp/ffp/bin/ffp_webui_update.py
+python3 -m py_compile ffp/ffp/bin/ffp-webui ffp/ffp/bin/ffp_webui_*.py
 python3 -m unittest discover -s tests -v
 go test ./...
 node --check internal/webui/assets/app.js
@@ -143,14 +143,14 @@ sh -n build.sh ffp/ffp/start/ffp-webui.sh
 ./build.sh
 ```
 
-Build vytvoří `dist/ffp-webui-2.0.0-python3.13-static-UNVERIFIED.txz` pro `funpkg`, zdrojový archiv `dist/ffp-webui-2.0.0-source.tgz`, SHA-256 manifest `dist/ffp-webui-2.0.0-SHA256SUMS` a rozbalenou ukázku `dist/stage-2.0.0/`. Přípona `.tgz` je jen pro zdroje; FFP instalátor je `.txz`.
+Build vytvoří `dist/ffp-webui-2.1.0-python3.13-static-UNVERIFIED.txz` pro `funpkg`, zdrojový archiv `dist/ffp-webui-2.1.0-source.tgz`, SHA-256 manifest `dist/ffp-webui-2.1.0-SHA256SUMS` a rozbalenou ukázku `dist/stage-2.1.0/`. Přípona `.tgz` je jen pro zdroje; FFP instalátor je `.txz`.
 
-Ruční instalace je určena pro offline NAS nebo jako záložní postup. Na počítači s internetem stáhněte z [vydání 2.0.0](https://github.com/PhateValleyman/ffp-webui/releases/tag/v2.0.0) README, instalátor `ffp-webui-2.0.0-python3.13-static-UNVERIFIED.txz`, zdrojový archiv `ffp-webui-2.0.0-source.tgz` a manifest `ffp-webui-2.0.0-SHA256SUMS`; přeneste je ručně do stejné složky na NAS. Pak ověřte kontrolní součty a nainstalujte:
+Ruční instalace je určena pro offline NAS nebo jako záložní postup. Na počítači s internetem stáhněte z [vydání 2.1.0](https://github.com/PhateValleyman/ffp-webui/releases/tag/v2.1.0) README, instalátor `ffp-webui-2.1.0-python3.13-static-UNVERIFIED.txz`, zdrojový archiv `ffp-webui-2.1.0-source.tgz` a manifest `ffp-webui-2.1.0-SHA256SUMS`; přeneste je ručně do stejné složky na NAS. Pak ověřte kontrolní součty a nainstalujte:
 
 ```sh
 cd /cesta/k/prenesenym-souborum
-sha256sum -c ffp-webui-2.0.0-SHA256SUMS
-funpkg -i ./ffp-webui-2.0.0-python3.13-static-UNVERIFIED.txz
+sha256sum -c ffp-webui-2.1.0-SHA256SUMS
+funpkg -i ./ffp-webui-2.1.0-python3.13-static-UNVERIFIED.txz
 /ffp/start/ffp-webui.sh restart
 ```
 
@@ -161,7 +161,7 @@ Na cílovém NASu bylo ověřeno, že `funpkg -u <nový-archiv>` vrací „Not i
 Demo běží ze stage a používá pouze fiktivní data:
 
 ```sh
-python3 dist/stage-2.0.0/ffp/bin/ffp-webui --config dist/stage-2.0.0/ffp/etc/ffp-webui/config.json --demo
+python3 dist/stage-2.1.0/ffp/bin/ffp-webui --config dist/stage-2.1.0/ffp/etc/ffp-webui/config.json --demo
 ```
 
 ## Stav ověření

@@ -7,7 +7,7 @@ import (
 
 // WebUIVersion is the single version constant shared by the Go backend,
 // the frontend (FRONTEND_VERSION in assets/app.js) and the Python backend.
-const WebUIVersion = "2.0.0"
+const WebUIVersion = "2.1.0"
 
 // route is one registered API route. The explicit table below is used both
 // for mux registration and by the contract tests, so coverage of the full

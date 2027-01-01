@@ -3,7 +3,7 @@ set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 DIST="$ROOT/dist"
-VERSION=${VERSION:-2.0.0}
+VERSION=${VERSION:-2.1.0}
 STAGE="$DIST/stage-$VERSION"
 
 case "$VERSION" in

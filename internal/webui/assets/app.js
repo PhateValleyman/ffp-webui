@@ -10,7 +10,7 @@ let editingUser = null;
 let passwordUser = '';
 let luantiSnapshot = null;
 let toastTimer;
-const FRONTEND_VERSION = '2.0.0';
+const FRONTEND_VERSION = '2.1.0';
 let backendVersion = '';
 
 const themeToggle = $('#theme-toggle');
