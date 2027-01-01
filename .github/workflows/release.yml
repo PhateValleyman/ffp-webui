@@ -41,7 +41,7 @@ jobs:
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "PKG_NAME=ffp-webui-${version}-python3.13-static-UNVERIFIED.txz" >> "$GITHUB_ENV"
           echo "SRC_NAME=ffp-webui-${version}-source.tgz" >> "$GITHUB_ENV"
-          echo "SUMS_NAME=ffp-webui-${version}-SHA256SUMS" >> "$GITHUB_ENV"
+          echo "GO_NAME=ffp-webui-${version}-go-armv5-UNVERIFIED" >> "$GITHUB_ENV"
 
       - name: Run checks and tests
         run: |
@@ -64,7 +64,7 @@ jobs:
             gh release create "$GITHUB_REF_NAME" --latest \
               "dist/$PKG_NAME" \
               "dist/$SRC_NAME" \
-              "dist/$SUMS_NAME" \
+              "dist/$GO_NAME" \
               "README.md" \
               --title "FFP WebUI $VERSION" \
               --generate-notes

@@ -15,14 +15,14 @@ esac
 
 PKG_NAME="ffp-webui-${VERSION}-python3.13-static-UNVERIFIED.txz"
 SRC_NAME="ffp-webui-${VERSION}-source.tgz"
-SUMS_NAME="ffp-webui-${VERSION}-SHA256SUMS"
+GO_NAME="ffp-webui-${VERSION}-go-armv5-UNVERIFIED"
 PKG="$DIST/$PKG_NAME"
 SRC="$DIST/$SRC_NAME"
-SUMS="$DIST/$SUMS_NAME"
+GO_BIN="$DIST/$GO_NAME"
 
 mkdir -p "$DIST"
 rm -rf "$STAGE"
-rm -f "$PKG" "$SRC" "$SUMS"
+rm -f "$PKG" "$SRC" "$GO_BIN"
 
 # Stage the Python executable, FFP startup/config files, and browser assets.
 mkdir -p "$STAGE/ffp/bin" \
@@ -89,9 +89,22 @@ tar --exclude='__pycache__' --exclude='*.pyc' -czf "$SRC" \
     references/luanti-management-sources.md \
     references/github-release-update-research.md
 
-# Show artifact checksums, sizes, and staged entry points for review.
+# Cross-compile the Go backend for the ARMv5 target when a Go toolchain is
+# available. The binary is a release asset next to the Python package; it is
+# not part of the .txz and stays UNVERIFIED until it runs on the NSA320.
+if command -v go >/dev/null 2>&1; then
+    cd "$ROOT"
+    CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
+        go build -trimpath -ldflags '-s -w' -o "$GO_BIN" ./cmd/ffp-webui
+    chmod 0755 "$GO_BIN"
+else
+    echo "warning: go toolchain not found; skipping $GO_NAME" >&2
+fi
+
+# Show artifact sizes and staged entry points for review.
 cd "$DIST"
-sha256sum "$PKG_NAME" "$SRC_NAME" > "$SUMS_NAME"
-cat "$SUMS_NAME"
-ls -lh "$PKG_NAME" "$SRC_NAME" "$SUMS_NAME"
+ls -lh "$PKG_NAME" "$SRC_NAME"
+if [ -f "$GO_NAME" ]; then
+    ls -lh "$GO_NAME"
+fi
 find "$STAGE/ffp" -type f -printf '%P %m %s bytes\n' | sort

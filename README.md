@@ -7,7 +7,7 @@
 ## Novinky v 2.1.0
 
 - Python backend je rozdělený z jednoho 5 892řádkového souboru do modulů `ffp_webui_common`, `ffp_webui_terminal`, `ffp_webui_backend`, `ffp_webui_handler` a per-oblastních route mixinů `ffp_webui_routes_*`; entrypoint `ffp-webui` zůstává a API i bezpečnostní pravidla jsou beze změny. Opraveny dvě chyby nalezené při práci na paritě: živé `GET /api/env` volalo `env_values` na špatném objektu a ADB nahrání archivu volalo neexistující funkci a vždy selhalo.
-- Go backend (`cmd/ffp-webui`, `internal/webui`) je dotažený na plnou paritu s Python API: všech 111 cest / 116 metodových tras kontraktu (dříve 19 cest), stejné tvary odpovědí, statusy, demo chování a bezpečnostní pravidla; `/api/health` vrací verzi. Jen standardní knihovna Go, žádné externí závislosti; Luanti `auth.sqlite` čte a zapisuje vlastní SQLite implementace, která nebezpečné tvary databáze odmítne bez změny souboru (pak je potřeba Python backend). XZ archivy Go rozbaluje přes externí `xz -dc`, Luanti `.tar.xz` import Go odmítá a katalogový `ftp://` repozitář Go neumí. Dodávaný balíček dál obsahuje Python backend; Go binárka se zatím nebalí.
+- Go backend (`cmd/ffp-webui`, `internal/webui`) je dotažený na plnou paritu s Python API: všech 111 cest / 116 metodových tras kontraktu (dříve 19 cest), stejné tvary odpovědí, statusy, demo chování a bezpečnostní pravidla; `/api/health` vrací verzi. Jen standardní knihovna Go, žádné externí závislosti; Luanti `auth.sqlite` čte a zapisuje vlastní SQLite implementace, která nebezpečné tvary databáze odmítne bez změny souboru (pak je potřeba Python backend). XZ archivy Go rozbaluje přes externí `xz -dc`, Luanti `.tar.xz` import Go odmítá a katalogový `ftp://` repozitář Go neumí. Dodávaný `.txz` balíček dál obsahuje Python backend; Go binárka pro ARMv5 je samostatný asset vydání a na NSA320 zatím neběžela.
 - Ověřeno lokálně: 141 Python testů, Go testy vč. `-race`, `go vet`, demo smoke obou backendů a cross-build pro `linux/arm` (GOARM=5) jako compile-check. Na fyzickém NSA320 nebylo z této práce ověřeno nic.
 
 ## Novinky v 2.0.0
@@ -143,18 +143,17 @@ sh -n build.sh ffp/ffp/start/ffp-webui.sh
 ./build.sh
 ```
 
-Build vytvoří `dist/ffp-webui-2.1.0-python3.13-static-UNVERIFIED.txz` pro `funpkg`, zdrojový archiv `dist/ffp-webui-2.1.0-source.tgz`, SHA-256 manifest `dist/ffp-webui-2.1.0-SHA256SUMS` a rozbalenou ukázku `dist/stage-2.1.0/`. Přípona `.tgz` je jen pro zdroje; FFP instalátor je `.txz`.
+Build vytvoří `dist/ffp-webui-2.1.0-python3.13-static-UNVERIFIED.txz` pro `funpkg`, zdrojový archiv `dist/ffp-webui-2.1.0-source.tgz`, rozbalenou ukázku `dist/stage-2.1.0/` a — pokud je k dispozici Go toolchain — samostatnou Go binárku `dist/ffp-webui-2.1.0-go-armv5-UNVERIFIED` pro ARMv5 (linux/arm, GOARM=5, statická, bez CGO). Přípona `.tgz` je jen pro zdroje; FFP instalátor je `.txz`. Go binárka není součástí `.txz` balíčku, má vlastní příponu UNVERIFIED a na fyzickém NSA320 zatím neběžela; používá stejný `config.json` a assety má vestavěné.
 
-Ruční instalace je určena pro offline NAS nebo jako záložní postup. Na počítači s internetem stáhněte z [vydání 2.1.0](https://github.com/PhateValleyman/ffp-webui/releases/tag/v2.1.0) README, instalátor `ffp-webui-2.1.0-python3.13-static-UNVERIFIED.txz`, zdrojový archiv `ffp-webui-2.1.0-source.tgz` a manifest `ffp-webui-2.1.0-SHA256SUMS`; přeneste je ručně do stejné složky na NAS. Pak ověřte kontrolní součty a nainstalujte:
+Ruční instalace je určena pro offline NAS nebo jako záložní postup. Na počítači s internetem stáhněte z [vydání 2.1.0](https://github.com/PhateValleyman/ffp-webui/releases/tag/v2.1.0) README a instalátor `ffp-webui-2.1.0-python3.13-static-UNVERIFIED.txz` (případně i Go binárku `ffp-webui-2.1.0-go-armv5-UNVERIFIED`); přeneste je ručně do stejné složky na NAS a nainstalujte:
 
 ```sh
 cd /cesta/k/prenesenym-souborum
-sha256sum -c ffp-webui-2.1.0-SHA256SUMS
 funpkg -i ./ffp-webui-2.1.0-python3.13-static-UNVERIFIED.txz
 /ffp/start/ffp-webui.sh restart
 ```
 
-Manifest kontroluje instalátor i zdrojový archiv, proto přeneste oba. Před instalací vytvořte zálohu všech souborů vyjmenovaných v aktuálním záznamu `/ffp/funpkg/installed/ffp-webui-*`, všech souborů v `/ffp/etc/ffp-webui/` a odpovídajících záznamů balíčků; WebUI zálohu ani rollback automaticky neprovádí. Po restartu se předchozí automatická cesta `.minetest/data` přemigruje na `/ffp/home/root/.minetest` jen tehdy, když hry, světy, mody a skiny zůstávají v přímých podsložkách; vlastní cesty jsou zachované. V kartě Luanti ověřte `user_path` i ostatní cesty před startem. Změna nastavení žádné existující světy nepřesouvá ani nemaže.
+Před instalací vytvořte zálohu všech souborů vyjmenovaných v aktuálním záznamu `/ffp/funpkg/installed/ffp-webui-*`, všech souborů v `/ffp/etc/ffp-webui/` a odpovídajících záznamů balíčků; WebUI zálohu ani rollback automaticky neprovádí. Po restartu se předchozí automatická cesta `.minetest/data` přemigruje na `/ffp/home/root/.minetest` jen tehdy, když hry, světy, mody a skiny zůstávají v přímých podsložkách; vlastní cesty jsou zachované. V kartě Luanti ověřte `user_path` i ostatní cesty před startem. Změna nastavení žádné existující světy nepřesouvá ani nemaže.
 
 Na cílovém NASu bylo ověřeno, že `funpkg -u <nový-archiv>` vrací „Not installed“ i při instalované starší verzi (a přitom může skončit návratovým kódem 0). Pro novou verzi proto použijte `funpkg -i`; NAS tím vytvoří další záznam verze a starší záznamy ponechá. Aktualizátor ve WebUI používá `-i` a kontroluje následný výpis `funpkg -q .`, aby se falešný úspěch nezobrazil jako dokončená instalace.
 

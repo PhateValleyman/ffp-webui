@@ -63,6 +63,17 @@ class RuntimeTests(unittest.TestCase):
             builder = handle.read()
         self.assertIn('ffp_webui_rclone.py" "$STAGE/ffp/bin/ffp_webui_rclone.py"', builder)
         self.assertIn('ffp_webui_update.py" "$STAGE/ffp/bin/ffp_webui_update.py"', builder)
+        # Release assets: Python package plus a separate Go ARMv5 binary,
+        # and no checksum manifest is generated.
+        self.assertNotIn('SHA256SUMS', builder)
+        self.assertNotIn('sha256sum', builder)
+        self.assertIn('GO_NAME="ffp-webui-${VERSION}-go-armv5-UNVERIFIED"', builder)
+        self.assertIn('GOOS=linux GOARCH=arm GOARM=5', builder)
+        workflow_path = os.path.join(project, '.github', 'workflows', 'release.yml')
+        with open(workflow_path, 'r', encoding='utf-8') as handle:
+            workflow = handle.read()
+        self.assertNotIn('SHA256SUMS', workflow)
+        self.assertIn('"dist/$GO_NAME"', workflow)
         service_path = os.path.join(project, 'ffp', 'ffp', 'start', 'ffp-webui.sh')
         with open(service_path, 'r', encoding='utf-8') as handle:
             service = handle.read()
