@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Python backend rozdělen z monolitu do modulů (`ffp_webui_common`, `ffp_webui_terminal`, `ffp_webui_backend`, `ffp_webui_handler`, `ffp_webui_routes_*`); API beze změny, `build.sh` stageuje nové moduly a má zpět exec bit.
+- Opraveno živé `GET /api/env` (volání `env_values` na špatném objektu) a ADB nahrání archivu (neexistující funkce + staging v state adresáři), obojí s regresními testy.
+- Go backend dotažený na plnou paritu s Python API (111 cest / 116 tras, dříve 19 cest): soubory a archivy, balíčky a Zypkg, systém/služby/env/uživatelé/SSH/SSHFS/tweaks/power, PTY terminál, ADB, Luanti vč. vlastní SQLite implementace, Rclone bridge a GitHub self-update. Jen Go standardní knihovna; limity: XZ přes externí `xz`, Luanti `.tar.xz` import a katalogové `ftp://` Go neumí, nebezpečné tvary `auth.sqlite` Go odmítne bez mutace.
+- Sdílený API kontrakt a contract testy pro oba backendy; Go `/api/health` vrací verzi, neznámé `/api` trasy vrací 405 s verzí serveru jako Python.
+- Ověřeno lokálně (141 Python testů, Go testy vč. race, vet, demo smoke, ARMv5 cross-build jako compile-check). Na fyzickém NSA320 neověřeno.
+
 ## 2.0.0 — 2026-12-26
 
 - Nový tmavý Umbrella vzhled jako výchozí motiv (charcoal, červeno-bílý akcent, originální geometrická značka v SVG), světlý motiv zachován. Žádné externí fonty ani requesty.

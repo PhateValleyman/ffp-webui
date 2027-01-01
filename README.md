@@ -4,6 +4,12 @@
 
 **Bezpečnostní upozornění:** WebUI nemá přihlášení a poskytuje správu s oprávněními root. Provozujte jej pouze v důvěryhodné soukromé síti; nevystavujte jej přímo do internetu.
 
+## Nevydáno (backend parita)
+
+- Python backend je rozdělený z jednoho 5 892řádkového souboru do modulů `ffp_webui_common`, `ffp_webui_terminal`, `ffp_webui_backend`, `ffp_webui_handler` a per-oblastních route mixinů `ffp_webui_routes_*`; entrypoint `ffp-webui` zůstává a API i bezpečnostní pravidla jsou beze změny. Opraveny dvě chyby nalezené při práci na paritě: živé `GET /api/env` volalo `env_values` na špatném objektu a ADB nahrání archivu volalo neexistující funkci a vždy selhalo.
+- Go backend (`cmd/ffp-webui`, `internal/webui`) je dotažený na plnou paritu s Python API: všech 111 cest / 116 metodových tras kontraktu (dříve 19 cest), stejné tvary odpovědí, statusy, demo chování a bezpečnostní pravidla; `/api/health` vrací verzi. Jen standardní knihovna Go, žádné externí závislosti; Luanti `auth.sqlite` čte a zapisuje vlastní SQLite implementace, která nebezpečné tvary databáze odmítne bez změny souboru (pak je potřeba Python backend). XZ archivy Go rozbaluje přes externí `xz -dc`, Luanti `.tar.xz` import Go odmítá a katalogový `ftp://` repozitář Go neumí. Dodávaný balíček dál obsahuje Python backend; Go binárka se zatím nebalí.
+- Ověřeno lokálně: 141 Python testů, Go testy vč. `-race`, `go vet`, demo smoke obou backendů a cross-build pro `linux/arm` (GOARM=5) jako compile-check. Na fyzickém NSA320 nebylo z této práce ověřeno nic.
+
 ## Novinky v 2.0.0
 
 - Nový tmavý Umbrella vzhled (černá/charcoal, červeno-bílý akcent, originální geometrická značka) je výchozí motiv; světlý motiv zůstává přepínatelný a uložená volba se respektuje. Žádné webové fonty ani externí requesty — rozhraní funguje i v izolované LAN.
