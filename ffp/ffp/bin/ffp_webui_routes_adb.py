@@ -912,7 +912,7 @@ class AdbTerminalRoutes(object):
             size = self.app.stream_upload(self, archive_local, self.app.cfg['max_package_bytes'])
             extracted = os.path.join(staging, 'extracted')
             os.mkdir(extracted, 0o700)
-            result = extract_archive_safely(archive_local, extracted)
+            result = extract_archive_safe(archive_local, extracted, allow_state_destination=True)
             entries = sorted(os.listdir(extracted))
             if not entries:
                 return self._error(400, 'Archive contains no uploadable files or folders')

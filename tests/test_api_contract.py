@@ -8,6 +8,7 @@ import importlib.util
 import os
 import re
 import tempfile
+import zipfile
 import unittest
 from unittest import mock
 
@@ -72,6 +73,31 @@ class EnvRouteRegressionTests(unittest.TestCase):
             os.unlink(env_path)
         self.assertEqual(200, status)
         self.assertEqual([{'key': 'FFP_MODE', 'masked': False, 'value': 'live'}], body['entries'])
+
+
+class ArchiveStagingRegressionTests(unittest.TestCase):
+    def test_extract_into_own_state_staging_only_with_flag(self):
+        # Regression: adb archive upload called a nonexistent
+        # extract_archive_safely and staged inside the state dir, which
+        # extract_archive_safe always rejected; the route never worked.
+        script = os.path.join(ROOT, 'ffp', 'ffp', 'bin', 'ffp-webui')
+        loader = importlib.machinery.SourceFileLoader('ffp_webui_archive_test_module', script)
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        ffp = importlib.util.module_from_spec(spec)
+        loader.exec_module(ffp)
+        with tempfile.TemporaryDirectory() as directory:
+            state = os.path.join(directory, 'state')
+            staging = os.path.join(state, 'tmp', 'adb-upload-x', 'extracted')
+            os.makedirs(staging)
+            archive = os.path.join(directory, 'a.zip')
+            with zipfile.ZipFile(archive, 'w') as zf:
+                zf.writestr('hello.txt', 'hi')
+            with mock.patch.object(ffp.ffp_webui_common, 'STATE_ROOT', state):
+                with self.assertRaises(ValueError):
+                    ffp.extract_archive_safe(archive, staging)
+                ffp.extract_archive_safe(archive, staging, allow_state_destination=True)
+            with open(os.path.join(staging, 'hello.txt'), encoding='utf-8') as handle:
+                self.assertEqual('hi', handle.read())
 
 
 if __name__ == '__main__':

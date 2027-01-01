@@ -433,7 +433,9 @@ def safe_archive_parts(name):
     return parts
 
 
-def extract_archive_safe(archive_path, destination):
+def extract_archive_safe(archive_path, destination, allow_state_destination=False):
+    # allow_state_destination is only for the backend's own staging area
+    # (ADB archive upload); user-chosen destinations keep state protection.
     created_files, created_dirs = [], []
     total_size, count = 0, 0
     root = os.path.realpath(destination)
@@ -442,7 +444,7 @@ def extract_archive_safe(archive_path, destination):
         current = root
         for part in parts:
             current = os.path.join(current, part)
-            if is_state_path(current):
+            if not allow_state_destination and is_state_path(current):
                 raise ValueError('Archives may not write into WebUI state')
             if os.path.lexists(current):
                 st = os.lstat(current)
@@ -465,7 +467,7 @@ def extract_archive_safe(archive_path, destination):
             raise ValueError('Expanded archive exceeds 1 GiB')
         parent = ensure_dirs(parts[:-1])
         target = os.path.join(parent, parts[-1])
-        if is_state_path(target):
+        if not allow_state_destination and is_state_path(target):
             raise ValueError('Archives may not write into WebUI state')
         if os.path.lexists(target):
             raise FileExistsError('Archive would overwrite existing path: ' + parts[-1])
