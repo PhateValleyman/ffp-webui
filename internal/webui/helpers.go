@@ -252,6 +252,9 @@ func readJSONMap(r *http.Request, limit int64) (map[string]any, error) {
 	if obj == nil {
 		return nil, fmt.Errorf("JSON object required")
 	}
+	if dec.More() {
+		return nil, fmt.Errorf("trailing data after JSON object")
+	}
 	return obj, nil
 }
 

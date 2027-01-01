@@ -1,10 +1,14 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"ffp-webui/internal/webui"
@@ -45,11 +49,24 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 		MaxHeaderBytes:    1 << 20,
 	}
-	log.Printf("FFP WebUI listening on %s (demo=%t, authentication=disabled)", cfg.ListenAddr, cfg.DemoMode)
+	log.Printf("FFP WebUI %s listening on %s (demo=%t, authentication=disabled)", webui.WebUIVersion, cfg.ListenAddr, cfg.DemoMode)
 	if !cfg.DemoMode && cfg.AllowUnauthenticated {
 		log.Printf("SECURITY WARNING: every reachable LAN client can administer this NAS; do not expose this port to the internet")
 	}
-	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+	// Graceful shutdown mirrors Python Backend.close(): stop accepting
+	// requests, then close Rclone/self-update/terminal subsystems so no
+	// rcd child or PTY session outlives the server.
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT)
+	go func() {
+		<-signals
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		_ = server.Shutdown(ctx)
+	}()
+	err = server.ListenAndServe()
+	app.Close()
+	if err != nil && err != http.ErrServerClosed {
 		log.Fatalf("HTTP server failed: %v", err)
 	}
 }

@@ -152,6 +152,24 @@ func New(cfg Config) (*App, error) {
 
 func (a *App) Handler() http.Handler { return a.securityHeaders(a.limitConcurrent(a.mux)) }
 
+// Close stops subsystem background work (Rclone RC process, self-update
+// checker, terminal sessions) without creating subsystems that never ran.
+// It mirrors Python Backend.close().
+func (a *App) Close() {
+	a.mu.Lock()
+	state := a.state
+	a.mu.Unlock()
+	if v, ok := state["rclone"].(*rcloneBridge); ok && v != nil {
+		v.close()
+	}
+	if v, ok := state["selfupdate"].(*selfUpdater); ok && v != nil {
+		v.close()
+	}
+	if v, ok := state["terminal"].(*terminalManager); ok && v != nil {
+		v.closeAll()
+	}
+}
+
 func (a *App) limitConcurrent(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		select {

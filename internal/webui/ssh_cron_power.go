@@ -1,137 +1,203 @@
 package webui
 
 import (
-	"context"
-	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"strings"
 	"time"
 )
 
-type SSHInfo struct {
-	SSHAvailable   bool     `json:"ssh_available"`
-	SSHDAvailable  bool     `json:"sshd_available"`
-	SSHFSAvailable bool     `json:"sshfs_available"`
-	ConfigPath     string   `json:"config_path,omitempty"`
-	SSHFSFSTab     []string `json:"sshfs_mounts"`
-	Mode           string   `json:"mode"`
-	Note           string   `json:"note"`
-}
+// Fixed SSH, cron and power target paths, as variables for tests.
+var (
+	sshdServicePath = "/ffp/start/sshd.sh"
+	rebootBinary    = "/sbin/reboot"
+	poweroffBinary  = "/sbin/poweroff"
+	powerDelay      = 2 * time.Second
+)
 
 func (a *App) handleSSHGet(w http.ResponseWriter, r *http.Request) {
-	info := SSHInfo{Mode: "read-only discovery", Note: "Konfigurace se zobrazuje přes Správce souborů. Přepis SSH/SSHD, reload a SSHFS mounty zůstanou vypnuté, dokud agent nepotvrdí skutečné cesty, příkazy a možnost obnovy SSH."}
 	if a.cfg.DemoMode {
-		info.Note = "Ukázkový režim: přítomnost ssh/sshd/sshfs na cílovém NAS není ověřena."
-		writeJSON(w, http.StatusOK, info)
+		writeJSON(w, http.StatusOK, map[string]any{
+			"demo": true, "ssh_available": false, "sshd_available": false,
+			"sshd_service_available": false, "sshfs_available": false,
+			"fusermount_available": false, "config_path": "",
+			"client_config_path": "", "sshd_settings": []any{}, "sshfs_mounts": []any{},
+			"mode": "demo read-only",
+			"note": "Demo mode; target SSH settings and mounts are not read.",
+		})
 		return
 	}
-	info.SSHAvailable = commandExists("ssh")
-	info.SSHDAvailable = commandExists("sshd")
-	info.SSHFSAvailable = commandExists("sshfs")
-	for _, path := range []string{"/ffp/etc/ssh/sshd_config", "/ffp/etc/sshd_config"} {
-		if fi, err := os.Lstat(path); err == nil && fi.Mode().IsRegular() && fi.Mode()&os.ModeSymlink == 0 {
-			info.ConfigPath = path
-			break
-		}
+	config := ""
+	if regularFile(sshdConfigPath) {
+		config = sshdConfigPath
 	}
-	if b, err := os.ReadFile("/proc/mounts"); err == nil {
-		for _, line := range strings.Split(string(b), "\n") {
-			if strings.Contains(strings.ToLower(line), "sshfs") {
-				info.SSHFSFSTab = append(info.SSHFSFSTab, line)
+	clientConfig := ""
+	if regularFile(sshConfigPath) {
+		clientConfig = sshConfigPath
+	}
+	settings := []map[string]string{}
+	visible := map[string]bool{
+		"PORT": true, "LISTENADDRESS": true, "PERMITROOTLOGIN": true,
+		"PASSWORDAUTHENTICATION": true, "PUBKEYAUTHENTICATION": true,
+		"KBDINTERACTIVEAUTHENTICATION": true, "CHALLENGERESPONSEAUTHENTICATION": true,
+		"AUTHORIZEDKEYSFILE": true, "PROTOCOL": true, "SUBSYSTEM": true,
+	}
+	if config != "" {
+		if data, err := os.ReadFile(config); err == nil {
+			for _, line := range strings.Split(string(data), "\n") {
+				text := strings.TrimSpace(strings.SplitN(line, "#", 2)[0])
+				parts := strings.Fields(text)
+				if len(parts) > 1 && visible[strings.ToUpper(parts[0])] {
+					settings = append(settings, map[string]string{
+						"name": parts[0], "value": strings.Join(parts[1:], " "),
+					})
+				}
 			}
+		} else {
+			settings = []map[string]string{}
 		}
 	}
-	writeJSON(w, http.StatusOK, info)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"demo":                   false,
+		"ssh_available":          commandLookup("ssh") != "",
+		"sshd_available":         regularExecutable(sshdBinaryPath),
+		"sshd_service_available": regularFile(sshdServicePath),
+		"sshfs_available":        regularExecutable(sshfsBinary),
+		"fusermount_available":   regularExecutable(fusermountBinary),
+		"config_path":            config,
+		"client_config_path":     clientConfig,
+		"sshd_settings":          settings,
+		"sshfs_mounts":           readSSHFSmounts(),
+		"mode":                   "target discovery and controls",
+		"note":                   "SSHD edits are backed up and checked by target sshd -t before saving. Restart sshd separately from Applications and Services. SSHFS uses /ffp/etc/ssh/ssh_config, a selected private key if supplied, and non-interactive authentication; passphrase prompts are unsupported. Custom mount options are passed as separate validated argv values; mountpoints must be empty directories below /ffp/home.",
+	})
 }
 
-func commandExists(name string) bool {
-	if _, err := exec.LookPath(name); err == nil {
-		return true
+func (a *App) handleSSHValidate(w http.ResponseWriter, r *http.Request) {
+	if !a.requireLive(w) {
+		return
 	}
-	for _, p := range []string{filepath.Join("/ffp/bin", name), filepath.Join("/ffp/sbin", name), filepath.Join("/usr/bin", name), filepath.Join("/usr/sbin", name), filepath.Join("/bin", name), filepath.Join("/sbin", name)} {
-		if fi, err := os.Stat(p); err == nil && fi.Mode().IsRegular() && fi.Mode().Perm()&0111 != 0 {
-			return true
-		}
+	if _, ok := readReqJSON(w, r, 4096); !ok {
+		return
 	}
-	return false
+	path, err := a.secureLogicalPath(sshdConfigPath, false)
+	if err != nil {
+		a.audit(r, "sshd_validate", sshdConfigPath, "invalid")
+		writeError(w, http.StatusUnprocessableEntity,
+			"Target sshd -t rejected the current configuration: "+truncateChars(err.Error(), 1200))
+		return
+	}
+	fi, err := os.Stat(path)
+	if err != nil || !fi.Mode().IsRegular() || fi.Size() > 1<<20 {
+		writeError(w, http.StatusBadRequest, "SSHD configuration is missing or larger than 1 MiB")
+		return
+	}
+	content, err := readFileLimited(path, (1<<20)+1)
+	if err != nil {
+		a.audit(r, "sshd_validate", sshdConfigPath, "invalid")
+		writeError(w, http.StatusUnprocessableEntity,
+			"Target sshd -t rejected the current configuration: "+truncateChars(err.Error(), 1200))
+		return
+	}
+	if !regularExecutable(sshdBinaryPath) {
+		writeError(w, http.StatusServiceUnavailable, "Target sshd validator is unavailable")
+		return
+	}
+	if err := validateSSHDcandidate(path, content); err != nil {
+		a.audit(r, "sshd_validate", sshdConfigPath, "invalid")
+		writeError(w, http.StatusUnprocessableEntity,
+			"Target sshd -t rejected the current configuration: "+truncateChars(err.Error(), 1200))
+		return
+	}
+	a.audit(r, "sshd_validate", sshdConfigPath, "ok")
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok": true, "valid": true,
+		"message": "Target sshd -t accepted the current configuration.",
+	})
 }
 
 func (a *App) handleCronGet(w http.ResponseWriter, r *http.Request) {
 	if a.cfg.DemoMode {
-		writeJSON(w, http.StatusOK, map[string]any{"available": false, "entries": 0, "managed": 0, "note": "Cron je pouze ukázkový. Aktuální crond, crontab i boot persistence nejsou ověřeny."})
+		writeJSON(w, http.StatusOK, map[string]any{
+			"available": false, "entries": 0, "managed": 0,
+			"note": "Demo only; crond and persistence are unverified.",
+		})
 		return
 	}
-	if !commandExists("crontab") {
-		writeJSON(w, http.StatusOK, map[string]any{"available": false, "entries": 0, "managed": 0, "note": "Příkaz crontab nebyl nalezen."})
+	crontab := commandLookup("crontab")
+	if crontab == "" {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"available": false, "entries": 0, "managed": 0,
+			"note": "crontab was not found.",
+		})
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "crontab", "-l")
-	out, err := cmd.Output()
+	count := 0
+	note := "Read-only count only; arbitrary cron editing is disabled."
+	output, err := runFixed([]string{crontab, "-l"}, 5*time.Second)
 	if err != nil {
-		writeJSON(w, http.StatusOK, map[string]any{"available": true, "entries": 0, "managed": 0, "note": "crontab -l selhal nebo neexistuje crontab. Text příkazu není vystaven přes neautentizované UI."})
-		return
-	}
-	entries := 0
-	for _, line := range strings.Split(string(out), "\n") {
-		trimmed := strings.TrimSpace(line)
-		if trimmed != "" && !strings.HasPrefix(trimmed, "#") {
-			entries++
+		note = "crontab -l failed or no crontab exists; contents are not exposed."
+	} else {
+		for _, line := range strings.Split(output, "\n") {
+			trimmed := strings.TrimSpace(line)
+			if trimmed != "" && !strings.HasPrefix(trimmed, "#") {
+				count++
+			}
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"available": true, "entries": entries, "managed": 0, "note": "Pouze read-only počet úloh. Editor libovolných cron příkazů není aktivní, protože by neautentizovanému klientovi poskytl trvalé spuštění libovolného kódu jako root."})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"available": true, "entries": count, "managed": 0, "note": note,
+	})
 }
 
+// handleCronPost preserves the Python contract: cron changes are a 501,
+// after the demo-mode 423 check in dispatch order.
 func (a *App) handleCronPost(w http.ResponseWriter, r *http.Request) {
-	writeError(w, http.StatusNotImplemented, "Změny cronu nejsou v této verzi povoleny. Nejprve je třeba ověřit crond, persistence po rebootu a bezpečný seznam přednastavených úloh.")
+	if !a.requireLive(w) {
+		return
+	}
+	writeError(w, http.StatusNotImplemented,
+		"Cron changes are disabled until target behavior and safe persistence are verified.")
 }
 
 func (a *App) handlePower(w http.ResponseWriter, r *http.Request) {
 	if !a.requireLive(w) {
 		return
 	}
-	var req struct {
-		Action  string `json:"action"`
-		Confirm string `json:"confirm"`
-	}
-	if err := decodeJSON(w, r, &req, 4096); err != nil {
-		writeError(w, http.StatusBadRequest, "Neplatný JSON požadavek.")
+	req, ok := readReqJSON(w, r, 4096)
+	if !ok {
 		return
 	}
+	action, _, _ := reqStringField(req, "action")
 	var binary, phrase string
-	switch req.Action {
+	switch action {
 	case "restart":
-		binary, phrase = "/sbin/reboot", "REBOOT NSA320"
+		binary, phrase = rebootBinary, "REBOOT NSA320"
 	case "shutdown":
-		binary, phrase = "/sbin/poweroff", "SHUTDOWN NSA320"
+		binary, phrase = poweroffBinary, "SHUTDOWN NSA320"
 	default:
-		writeError(w, http.StatusBadRequest, "Povolené akce jsou restart a shutdown.")
+		writeError(w, http.StatusBadRequest, "Allowed power actions are restart and shutdown")
 		return
 	}
-	if req.Confirm != phrase {
-		writeError(w, http.StatusBadRequest, "Chybí přesné potvrzení akce a cílového zařízení.")
+	if !confirmEquals(req, phrase) {
+		writeError(w, http.StatusBadRequest, "Exact NAS power confirmation required")
 		return
 	}
-	if _, err := os.Stat(binary); err != nil {
-		writeError(w, http.StatusServiceUnavailable, "Odpovídající systémový příkaz nebyl nalezen na očekávané cestě; nic nebylo provedeno.")
+	if !regularExecutable(binary) {
+		writeError(w, http.StatusServiceUnavailable,
+			"Expected fixed system power command is unavailable; nothing was run")
 		return
 	}
-	a.audit(r, "power_"+req.Action, "NSA320", "scheduled")
-	go func() {
-		time.Sleep(2 * time.Second)
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, binary)
-		cmd.Env = []string{"PATH=/ffp/bin:/ffp/sbin:/bin:/sbin", "HOME=/ffp/home/root", "LANG=C"}
-		if out, err := cmd.CombinedOutput(); err != nil {
-			a.log.Printf("action=power_%s result=failed err=%q output=%q", req.Action, err.Error(), limitedText(out))
-		}
-	}()
-	writeJSON(w, http.StatusAccepted, map[string]string{"ok": "true", "message": "Příkaz bude spuštěn za 2 sekundy. Bez autentizace může tuto akci vyvolat kterýkoli klient v LAN."})
+	_, err := a.jobs.start("power "+action, func() (string, error) {
+		time.Sleep(powerDelay)
+		return runFixed([]string{binary}, 15*time.Second)
+	})
+	if err != nil {
+		writeError(w, http.StatusConflict, "another administrative job is running")
+		return
+	}
+	a.audit(r, "power_"+action, "NSA320", "scheduled")
+	writeJSON(w, http.StatusAccepted, map[string]string{
+		"ok": "true", "message": "The fixed power command will run in 2 seconds.",
+	})
 }
-
-var _ = fmt.Sprintf

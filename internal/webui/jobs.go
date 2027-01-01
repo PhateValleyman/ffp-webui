@@ -1,22 +1,48 @@
 package webui
 
 import (
+	"encoding/json"
 	"errors"
+	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
 )
 
+// Job mirrors the Python job dict: id/kind/state/started_at always, and
+// ended_at/output/error only once present.
 type Job struct {
-	ID        string    `json:"id"`
-	Kind      string    `json:"kind"`
-	State     string    `json:"state"`
-	StartedAt time.Time `json:"started_at"`
-	EndedAt   time.Time `json:"ended_at,omitempty"`
-	Output    string    `json:"output,omitempty"`
-	Error     string    `json:"error,omitempty"`
+	ID        string
+	Kind      string
+	State     string
+	StartedAt time.Time
+	EndedAt   time.Time
+	Output    string
+	Error     string
 }
 
+func (j Job) MarshalJSON() ([]byte, error) {
+	obj := map[string]any{
+		"id":         j.ID,
+		"kind":       j.Kind,
+		"state":      j.State,
+		"started_at": pythonTimestamp(j.StartedAt),
+	}
+	if !j.EndedAt.IsZero() {
+		obj["ended_at"] = pythonTimestamp(j.EndedAt)
+	}
+	if j.Output != "" {
+		obj["output"] = j.Output
+	}
+	if j.Error != "" {
+		obj["error"] = j.Error
+	}
+	return json.Marshal(obj)
+}
+
+// jobStore mirrors Backend.start_job: one administrative job at a time,
+// the last 40 jobs are retained.
 type jobStore struct {
 	mu     sync.Mutex
 	active bool
@@ -30,7 +56,7 @@ func (s *jobStore) start(kind string, fn func() (string, error)) (Job, error) {
 	s.mu.Lock()
 	if s.active {
 		s.mu.Unlock()
-		return Job{}, errors.New("probíhá jiná administrativní operace; vyčkejte na její dokončení")
+		return Job{}, errors.New("another administrative job is running")
 	}
 	s.active = true
 	j := Job{ID: randomID(), Kind: kind, State: "running", StartedAt: time.Now().UTC()}
@@ -48,22 +74,32 @@ func (s *jobStore) start(kind string, fn func() (string, error)) (Job, error) {
 		out, err := fn()
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		j := s.jobs[j.ID]
-		j.EndedAt = time.Now().UTC()
-		if len(out) > 64<<10 {
-			out = out[len(out)-(64<<10):]
-		}
-		j.Output = strings.TrimSpace(out)
+		current := s.jobs[j.ID]
+		current.EndedAt = time.Now().UTC()
 		if err != nil {
-			j.State = "failed"
-			j.Error = err.Error()
+			current.State = "failed"
+			current.Output = ""
+			current.Error = truncateChars(err.Error(), 1200)
 		} else {
-			j.State = "completed"
+			current.State = "completed"
+			if len(out) > 65536 {
+				out = out[len(out)-65536:]
+			}
+			current.Output = out
+			current.Error = ""
 		}
-		s.jobs[j.ID] = j
+		s.jobs[j.ID] = current
 		s.active = false
 	}()
 	return j, nil
+}
+
+func truncateChars(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return string(r[:n])
 }
 
 func (s *jobStore) get(id string) (Job, bool) {
@@ -71,4 +107,21 @@ func (s *jobStore) get(id string) (Job, bool) {
 	defer s.mu.Unlock()
 	j, ok := s.jobs[id]
 	return j, ok
+}
+
+var jobIDPattern = regexp.MustCompile(`^[A-Fa-f0-9]+$`)
+
+// handleJobGet mirrors Python job_get().
+func (a *App) handleJobGet(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimPrefix(r.URL.Path, "/api/jobs/")
+	if id == "" || strings.Contains(id, "/") || !jobIDPattern.MatchString(id) {
+		writeError(w, http.StatusBadRequest, "Invalid job ID")
+		return
+	}
+	job, ok := a.jobs.get(id)
+	if !ok {
+		writeError(w, http.StatusNotFound, "Job not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, job)
 }

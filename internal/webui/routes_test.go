@@ -12,7 +12,7 @@ import (
 
 // expectedMissingRoutes is a ratchet: it only ever decreases as area
 // implementations land, and must reach 0 for full Go/Python parity.
-const expectedMissingRoutes = 95
+const expectedMissingRoutes = 0
 
 func TestAPIContractShape(t *testing.T) {
 	paths := map[string]bool{}
