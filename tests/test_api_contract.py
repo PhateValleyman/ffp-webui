@@ -3,9 +3,13 @@
 The Go backend carries the same contract in internal/webui/routes.go;
 this test pins the Python side so both backends cover the same surface.
 """
+import importlib.machinery
+import importlib.util
 import os
 import re
+import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -42,6 +46,32 @@ class ApiContractTests(unittest.TestCase):
         paths = python_dispatch_paths()
         self.assertIn('/api/adb/copy', paths)
         self.assertIn('/api/users/env', paths)
+
+
+class EnvRouteRegressionTests(unittest.TestCase):
+    def test_live_env_get_reads_managed_file(self):
+        # Regression: env_values lives on Handler, not on Backend; calling
+        # self.app.env_values() made live GET /api/env fail with 500.
+        script = os.path.join(ROOT, 'ffp', 'ffp', 'bin', 'ffp-webui')
+        loader = importlib.machinery.SourceFileLoader('ffp_webui_env_test_module', script)
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        ffp = importlib.util.module_from_spec(spec)
+        loader.exec_module(ffp)
+        handler = object.__new__(ffp.Handler)
+        handler.server = mock.Mock(app=mock.Mock(demo=False))
+        handler.path = '/api/env?reveal=1'
+        with tempfile.NamedTemporaryFile('w', delete=False) as handle:
+            handle.write('FFP_MODE=live\nIGNORED_KEY=nope\n')
+            env_path = handle.name
+        try:
+            with mock.patch.object(ffp.ffp_webui_routes_system, 'ENV_FILE', env_path), \
+                    mock.patch.object(ffp.ffp_webui_routes_system, 'write_json',
+                                      side_effect=lambda _h, status, body: (status, body)):
+                status, body = handler.env_get()
+        finally:
+            os.unlink(env_path)
+        self.assertEqual(200, status)
+        self.assertEqual([{'key': 'FFP_MODE', 'masked': False, 'value': 'live'}], body['entries'])
 
 
 if __name__ == '__main__':

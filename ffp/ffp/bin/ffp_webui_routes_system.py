@@ -197,7 +197,7 @@ class SystemRoutes(object):
     def env_get(self):
         if self.app.demo:
             return write_json(self, 200, {'scope': 'Demo mode; target environment is not read.', 'entries': []})
-        values = self.app.env_values()
+        values = self.env_values()
         reveal = parse_qs(urlsplit(self.path).query).get('reveal', [''])[0] == '1'
         entries = []
         for key in sorted(values):
@@ -304,7 +304,7 @@ class SystemRoutes(object):
             return self._error(400, 'Only FFP_* and LANG/LC_ALL/TZ keys are allowed')
         if not isinstance(value, str) or len(value.encode('utf-8')) > 4096 or any(ch in value for ch in ('\r', '\n', '\x00')):
             return self._error(400, 'Value is too long or contains forbidden characters')
-        values = self.app.env_values()
+        values = self.env_values()
         if action == 'delete':
             if req.get('confirm') != 'DELETE ' + key:
                 return self._error(400, 'Exact DELETE confirmation required')
